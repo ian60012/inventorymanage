@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}导入Excel产品列表 - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>导入初始产品列表（从Excel）</h1>
+    <p style="margin-top: 1rem; color: #666;">
+        上传盘点模板Excel文件（.xlsx格式），系统将自动解析并导入产品列表到Item主表。
+    </p>
+    
+    <div style="margin-top: 1.5rem; padding: 1rem; background-color: #f8f9fa; border-radius: 4px; border-left: 4px solid #3498db;">
+        <strong>📥 下载模板：</strong>
+        <a href="{{ url_for('admin.download_template') }}" class="btn" style="margin-left: 1rem; padding: 0.5rem 1rem;">
+            下载导入模板
+        </a>
+        <p style="margin-top: 0.5rem; color: #666; font-size: 0.9rem;">
+            如果还没有模板文件，可以点击上方按钮下载标准模板，然后填入数据后上传。
+        </p>
+    </div>
+    
+    <form method="POST" enctype="multipart/form-data" style="margin-top: 2rem;">
+        <div class="form-group">
+            <label for="file">选择Excel文件</label>
+            <input type="file" id="file" name="file" accept=".xlsx" required>
+        </div>
+        
+        <div class="form-group">
+            <label>
+                <input type="checkbox" name="create_plan">
+                同时创建初始盘点计划
+            </label>
+            <small style="display: block; color: #666; margin-top: 0.5rem;">
+                如果勾选，系统将根据Excel数据创建初始盘点计划
+            </small>
+        </div>
+        
+        <button type="submit" class="btn btn-success">开始导入</button>
+    </form>
+</div>
+
+{% if recent_imports %}
+<div class="card">
+    <h2>最近导入记录</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>导入时间</th>
+                <th>详情</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for log in recent_imports %}
+            <tr>
+                <td>{{ log.created_at | melbourne_time }}</td>
+                <td>
+                    {% if log.details %}
+                        {{ log.details }}
+                    {% else %}
+                        -
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endblock %}
+

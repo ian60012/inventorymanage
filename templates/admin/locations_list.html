@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}库位列表 - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>库位列表</h1>
+    <p style="margin-top: 1rem; color: #666;">盘点计划中的每一行需要「产品 + 库位」。若无库位，请先添加库位后再添加盘点行。</p>
+    {% if current_user.is_manager() %}
+    <div style="margin-top: 1rem;">
+        <a href="{{ url_for('admin.location_new') }}" class="btn btn-success">添加库位</a>
+    </div>
+    {% endif %}
+    <table style="margin-top: 2rem;">
+        <thead>
+            <tr>
+                <th>库位名称</th>
+                <th>备注</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for loc in locations %}
+            <tr>
+                <td>{{ loc.name }}</td>
+                <td>{{ loc.description or '-' }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="2" style="text-align: center; padding: 2rem; color: #666;">
+                    暂无库位。{% if current_user.is_manager() %}<a href="{{ url_for('admin.location_new') }}">点击添加库位</a>{% else %}请联系经理或管理员添加。{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

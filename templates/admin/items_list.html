@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block title %}产品列表 - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>产品列表（Item Master）</h1>
+    <p style="margin-top: 1rem; color: #666;">
+        这是系统的产品主表，所有未来的盘点计划必须从此列表中选择产品。
+    </p>
+    
+    {% if current_user.is_admin() %}
+    <div style="margin-top: 1rem;">
+        <a href="{{ url_for('admin.import_initial_stocktake') }}" class="btn">导入新产品</a>
+    </div>
+    {% endif %}
+    
+    <table style="margin-top: 2rem;">
+        <thead>
+            <tr>
+                <th>物料编码</th>
+                <th>物料名称</th>
+                <th>规格</th>
+                <th>箱规</th>
+                <th>当前账面（箱/包）</th>
+                <th>最低库存（包）</th>
+                <th>预警</th>
+                <th>状态</th>
+                {% if current_user.is_admin() %}
+                <th>操作</th>
+                {% endif %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in items.items %}
+            {% set inv = item.inventory %}
+            {% set book_case = inv.book_qty_case if inv else 0 %}
+            {% set book_inner = inv.book_qty_inner if inv else 0 %}
+            {% set safety = item.safety_stock_packs() %}
+            {% set ppc = item.packs_per_case or 1 %}
+            {% set total_packs = book_case * ppc + book_inner %}
+            {% set low_stock = (safety is not none and total_packs < safety) %}
+            <tr{% if low_stock %} style="background-color: #fef5f5;"{% endif %}>
+                <td>{{ item.item_code }}</td>
+                <td>{{ item.name }}</td>
+                <td>{{ item.spec or '-' }}</td>
+                <td>{{ item.pack_info or '-' }}</td>
+                <td>{{ book_case }} / {{ book_inner }}</td>
+                <td>{% if safety is not none %}{{ safety|round(1) }}{% else %}-{% endif %}</td>
+                <td>{% if low_stock %}<span style="color: #c0392b; font-weight: 600;">低于最低库存</span>{% else %}-{% endif %}</td>
+                <td>
+                    {% if item.is_active %}
+                        <span style="color: #27ae60;">启用</span>
+                    {% else %}
+                        <span style="color: #e74c3c;">停用</span>
+                    {% endif %}
+                </td>
+                {% if current_user.is_admin() %}
+                <td>
+                    <a href="{{ url_for('admin.edit_item', item_id=item.id) }}" class="btn" style="padding: 0.25rem 0.75rem; font-size: 0.875rem;">编辑</a>
+                    {% if item.is_active %}
+                    <form method="POST" action="{{ url_for('admin.deactivate_item', item_id=item.id) }}" style="display: inline;">
+                        <button type="submit" class="btn btn-danger" style="padding: 0.25rem 0.75rem; font-size: 0.875rem;" onclick="return confirm('确定要停用此产品吗？')">停用</button>
+                    </form>
+                    {% endif %}
+                </td>
+                {% endif %}
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="{% if current_user.is_admin() %}9{% else %}8{% endif %}" style="text-align: center; padding: 2rem;">
+                    暂无产品数据。{% if current_user.is_admin() %}<a href="{{ url_for('admin.import_initial_stocktake') }}">点击导入</a>{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    
+    {% if items.pages > 1 %}
+    <div class="pagination">
+        {% if items.has_prev %}
+            <a href="{{ url_for('admin.items_list', page=items.prev_num) }}">上一页</a>
+        {% else %}
+            <span class="disabled">上一页</span>
+        {% endif %}
+        
+        <span style="padding: 0.5rem 1rem;">第 {{ items.page }} / {{ items.pages }} 页</span>
+        
+        {% if items.has_next %}
+            <a href="{{ url_for('admin.items_list', page=items.next_num) }}">下一页</a>
+        {% else %}
+            <span class="disabled">下一页</span>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}手动调整账面 - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>手动调整账面</h1>
+    <p style="margin-top: 1rem; color: #666;">将指定产品的当前账面直接设为以下数值，并记录一条调整流水。盘点后若要以实盘为准更新账面，可在此操作。</p>
+    
+    <form method="POST" style="margin-top: 1.5rem; max-width: 32rem;">
+        <div class="form-group">
+            <label for="item_id">产品</label>
+            <select id="item_id" name="item_id" required>
+                <option value="">请选择产品</option>
+                {% for it in items %}
+                <option value="{{ it.id }}" data-case="{{ it.inventory.book_qty_case if it.inventory else 0 }}" data-inner="{{ it.inventory.book_qty_inner if it.inventory else 0 }}">
+                    {{ it.item_code }} - {{ it.name }}
+                    {% if it.inventory %}(当前 箱{{ it.inventory.book_qty_case }} 包{{ it.inventory.book_qty_inner }}){% endif %}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group" style="display: flex; gap: 1rem;">
+            <div style="flex: 1;">
+                <label for="book_qty_case">账面箱数</label>
+                <input type="number" id="book_qty_case" name="book_qty_case" min="0" value="0">
+            </div>
+            <div style="flex: 1;">
+                <label for="book_qty_inner">账面包数</label>
+                <input type="number" id="book_qty_inner" name="book_qty_inner" min="0" value="0">
+            </div>
+        </div>
+        <div class="form-group">
+            <label for="notes">备注（若有批号请填入批号）</label>
+            <input type="text" id="notes" name="notes" placeholder="如：盘点后调整">
+        </div>
+        <button type="submit" class="btn btn-success">确认调整</button>
+        <a href="{{ url_for('admin.movements') }}" class="btn" style="margin-left: 1rem;">查看流水</a>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function(){
+    var sel = document.getElementById('item_id');
+    var caseInput = document.getElementById('book_qty_case');
+    var innerInput = document.getElementById('book_qty_inner');
+    if (sel && caseInput && innerInput) {
+        sel.addEventListener('change', function(){
+            var opt = this.options[this.selectedIndex];
+            if (opt && opt.value) {
+                var c = opt.getAttribute('data-case');
+                var i = opt.getAttribute('data-inner');
+                caseInput.value = c !== null && c !== undefined ? c : 0;
+                innerInput.value = i !== null && i !== undefined ? i : 0;
+            }
+        });
+    }
+})();
+</script>
+{% endblock %}

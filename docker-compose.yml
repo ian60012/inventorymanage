@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  inventorymanage:
+    build: .
+    container_name: inventorymanage
+    restart: unless-stopped
+    ports:
+      - "8765:8765"
+    volumes:
+      # 数据目录（数据库和上传文件）
+      - ./data:/app/data
+      # 可选：如果需要持久化数据库文件
+      - inventory_db:/app
+    environment:
+      - FLASK_ENV=production
+      - SECRET_KEY=${SECRET_KEY:-change-this-secret-key-in-production}
+      - DATABASE_URL=${DATABASE_URL:-sqlite:////app/data/inventory.db}
+      - DATABASE_PATH=/app/data
+      - UPLOAD_FOLDER=/app/data
+      - FLASK_PORT=8765
+    networks:
+      - inventory_network
+
+volumes:
+  inventory_db:
+    driver: local
+
+networks:
+  inventory_network:
+    driver: bridge
+

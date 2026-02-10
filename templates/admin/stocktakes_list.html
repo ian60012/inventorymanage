@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}盘点计划列表 - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h1>盘点计划列表</h1>
+        {% if current_user.is_manager() %}
+        <a href="{{ url_for('admin.new_stocktake') }}" class="btn btn-success">创建新盘点计划</a>
+        {% endif %}
+    </div>
+    
+    <table style="margin-top: 2rem;">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>计划名称</th>
+                <th>状态</th>
+                <th>基准日期</th>
+                <th>盘点行数</th>
+                <th>创建时间</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for plan in plans.items %}
+            <tr>
+                <td>{{ plan.id }}</td>
+                <td>{{ plan.name }}</td>
+                <td>
+                    {% if plan.status == 'draft' %}
+                        <span style="color: #95a5a6;">草稿</span>
+                    {% elif plan.status == 'counting' %}
+                        <span style="color: #3498db;">盘点中</span>
+                    {% elif plan.status == 'reviewing' %}
+                        <span style="color: #f39c12;">审核中</span>
+                    {% elif plan.status == 'completed' %}
+                        <span style="color: #27ae60;">已完成</span>
+                    {% endif %}
+                </td>
+                <td>{{ plan.base_date.strftime('%Y-%m-%d') if plan.base_date else '-' }}</td>
+                <td>{{ plan.lines|length }}</td>
+                <td>{{ plan.created_at | melbourne_time }}</td>
+                <td>
+                    <a href="{{ url_for('admin.stocktake_detail', plan_id=plan.id) }}" class="btn" style="padding: 0.25rem 0.75rem; font-size: 0.875rem;">查看/编辑</a>
+                    <a href="{{ url_for('admin.export_stocktake', plan_id=plan.id) }}" class="btn btn-success" style="padding: 0.25rem 0.75rem; font-size: 0.875rem; margin-left: 0.5rem;">导出</a>
+                    {% if current_user.is_admin() %}
+                    <form method="POST" action="{{ url_for('admin.delete_stocktake', plan_id=plan.id) }}" style="display: inline; margin-left: 0.5rem;">
+                        <button type="submit" class="btn btn-danger" style="padding: 0.25rem 0.75rem; font-size: 0.875rem;" onclick="return confirm('确定要删除盘点计划 \"{{ plan.name }}\" 吗？此操作不可恢复！')">删除</button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="7" style="text-align: center; padding: 2rem;">
+                    暂无盘点计划。{% if current_user.is_manager() %}<a href="{{ url_for('admin.new_stocktake') }}">点击创建</a>{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    
+    {% if plans.pages > 1 %}
+    <div class="pagination">
+        {% if plans.has_prev %}
+            <a href="{{ url_for('admin.stocktakes_list', page=plans.prev_num) }}">上一页</a>
+        {% else %}
+            <span class="disabled">上一页</span>
+        {% endif %}
+        
+        <span style="padding: 0.5rem 1rem;">第 {{ plans.page }} / {{ plans.pages }} 页</span>
+        
+        {% if plans.has_next %}
+            <a href="{{ url_for('admin.stocktakes_list', page=plans.next_num) }}">下一页</a>
+        {% else %}
+            <span class="disabled">下一页</span>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+

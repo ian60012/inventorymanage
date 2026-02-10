@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block title %}仪表板 - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>这是你们厂长靠AI生成的库存管理系统</h1>
+    <p style="margin-top: 1rem;">当前用户: {{ current_user.username }} ({{ current_user.role }})</p>
+</div>
+
+<div class="card">
+    <h2>快捷操作</h2>
+    <div style="margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem;">
+        <a href="{{ url_for('admin.movements') }}" class="btn">出入库登记</a>
+        <a href="{{ url_for('admin.stocktakes_list') }}" class="btn">盘点计划</a>
+        <a href="{{ url_for('admin.new_stocktake') }}" class="btn">新建盘点计划</a>
+        {% if current_user.is_manager() %}
+        <a href="{{ url_for('admin.inventory_adjust') }}" class="btn">手动调整账面</a>
+        <a href="{{ url_for('admin.items_list') }}" class="btn">产品列表</a>
+        {% endif %}
+        {% if current_user.is_admin() %}
+        <a href="{{ url_for('admin.users_list') }}" class="btn">用户管理</a>
+        <a href="{{ url_for('admin.create_user') }}" class="btn">开设账户</a>
+        <a href="{{ url_for('admin.import_initial_stocktake') }}" class="btn">导入Excel</a>
+        {% endif %}
+    </div>
+</div>
+
+{% if current_user.is_manager() and low_stock_items %}
+<div class="card" style="border-left: 4px solid #e74c3c;">
+    <h2>⚠ 最低库存预警（{{ low_stock_items|length }} 项）</h2>
+    <p style="color: #666; font-size: 0.9rem;">当前账面总包数低于安全库存的品项</p>
+    <table style="margin-top: 1rem;">
+        <thead>
+            <tr>
+                <th>物料编码</th>
+                <th>名称</th>
+                <th>账面（箱/包）</th>
+                <th>总包数</th>
+                <th>最低库存（包）</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in low_stock_items %}
+            <tr>
+                <td><a href="{{ url_for('admin.edit_item', item_id=row.item.id) }}">{{ row.item.item_code }}</a></td>
+                <td>{{ row.item.name }}</td>
+                <td>{{ row.book_case }} / {{ row.book_inner }}</td>
+                <td>{{ row.total_packs }}</td>
+                <td>{{ row.safety_stock|round(1) }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <p style="margin-top: 1rem;">
+        <a href="{{ url_for('admin.items_list') }}" class="btn">查看全部产品</a>
+    </p>
+</div>
+{% endif %}
+
+<div class="card">
+    <h2>最近出入库</h2>
+    {% if recent_movements %}
+    <table>
+        <thead>
+            <tr>
+                <th>时间</th>
+                <th>产品</th>
+                <th>类型</th>
+                <th>箱</th>
+                <th>包</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for m in recent_movements %}
+            <tr>
+                <td>{{ m.created_at|melbourne_time }}</td>
+                <td>{{ m.item.item_code }}</td>
+                <td>{% if m.movement_type == 'in' %}入库{% elif m.movement_type == 'out' %}出库{% else %}调整{% endif %}</td>
+                <td>{{ m.qty_case }}</td>
+                <td>{{ m.qty_inner }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <a href="{{ url_for('admin.movements') }}" class="btn" style="margin-top: 0.5rem;">查看全部流水</a>
+    {% else %}
+    <p style="color: #666;">暂无流水记录。</p>
+    <a href="{{ url_for('admin.movements') }}" class="btn">去登记出入库</a>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h2>最近盘点计划</h2>
+    {% if recent_stocktakes %}
+    <table>
+        <thead>
+            <tr>
+                <th>计划名称</th>
+                <th>状态</th>
+                <th>创建时间</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in recent_stocktakes %}
+            <tr>
+                <td>{{ p.name }}</td>
+                <td>
+                    {% if p.status == 'draft' %}草稿{% elif p.status == 'counting' %}盘点中{% elif p.status == 'reviewing' %}审核中{% else %}已完成{% endif %}
+                </td>
+                <td>{{ p.created_at|melbourne_time }}</td>
+                <td><a href="{{ url_for('admin.stocktake_detail', plan_id=p.id) }}" class="btn" style="padding: 0.25rem 0.75rem;">查看</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <a href="{{ url_for('admin.stocktakes_list') }}" class="btn" style="margin-top: 0.5rem;">查看全部盘点</a>
+    {% else %}
+    <p style="color: #666;">暂无盘点计划。</p>
+    <a href="{{ url_for('admin.stocktakes_list') }}" class="btn">查看盘点列表</a>
+    <a href="{{ url_for('admin.new_stocktake') }}" class="btn" style="margin-left: 0.5rem;">新建盘点计划</a>
+    {% endif %}
+</div>
+{% endblock %}
+

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}用户列表 - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>用户列表</h1>
+    <p style="margin-top: 1rem; color: #666;">仅管理员可查看。开设新账户请点击下方按钮。</p>
+    <div style="margin-top: 1rem;">
+        <a href="{{ url_for('admin.create_user') }}" class="btn btn-success">开设账户</a>
+    </div>
+    
+    <table style="margin-top: 2rem;">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>用户名</th>
+                <th>邮箱</th>
+                <th>权限</th>
+                <th>状态</th>
+                <th>创建时间</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for u in users %}
+            <tr>
+                <td>{{ u.id }}</td>
+                <td>{{ u.username }}</td>
+                <td>{{ u.email }}</td>
+                <td>
+                    {% if u.role == 'admin' %}管理员
+                    {% elif u.role == 'manager' %}经理
+                    {% else %}普通用户{% endif %}
+                </td>
+                <td>{% if u.is_active %}<span style="color: #27ae60;">启用</span>{% else %}<span style="color: #e74c3c;">停用</span>{% endif %}</td>
+                <td>{{ u.created_at.strftime('%Y-%m-%d %H:%M') if u.created_at else '-' }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="6" style="text-align: center; padding: 2rem;">暂无用户</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

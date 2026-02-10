@@ -1,0 +1,7 @@
+# 开发时使用：挂载主机代码到 /app，便于调试且无需每次重建镜像
+# 使用方式：docker compose up -d（会与 docker-compose.yml 自动合并）
+# 若不需要挂载代码，可暂时重命名此文件或删除
+services:
+  inventorymanage:
+    volumes:
+      - .:/app

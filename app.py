@@ -1,0 +1,89 @@
+from flask import Flask
+from config import Config, APP_VERSION
+from pathlib import Path
+from extensions import db, login_manager
+import os
+
+app = Flask(__name__)
+app.config.from_object(Config)
+
+# 供模板中显示版本，便于确认部署的是新代码（v2.0 含出入库、最低库存、仪表板等）
+@app.context_processor
+def inject_app_version():
+    return {'app_version': APP_VERSION}
+
+# Ensure data directory exists
+upload_folder = Path(app.config['UPLOAD_FOLDER'])
+upload_folder.mkdir(parents=True, exist_ok=True)
+
+# Ensure database directory exists
+db_uri = app.config['SQLALCHEMY_DATABASE_URI']
+if db_uri.startswith('sqlite:///'):
+    # 提取数据库文件路径
+    db_file_path = db_uri.replace('sqlite:///', '')
+    db_dir = Path(db_file_path).parent
+    if db_dir:
+        db_dir.mkdir(parents=True, exist_ok=True)
+
+# Initialize extensions
+db.init_app(app)
+login_manager.init_app(app)
+login_manager.login_view = 'auth.login'
+login_manager.login_message = '请先登录'
+
+# Import models (must be after db initialization)
+from models import Item, ItemInventory, StockMovement, StocktakePlan, StocktakeLine, Location, AuditLog, User
+
+@login_manager.user_loader
+def load_user(user_id):
+    return User.query.get(int(user_id))
+
+# Import routes
+from routes import main, admin, auth
+
+# Register blueprints
+app.register_blueprint(main.bp)
+app.register_blueprint(admin.bp, url_prefix='/admin')
+app.register_blueprint(auth.bp, url_prefix='/auth')
+
+# Register Jinja2 filters for timezone conversion
+from utils.timezone_utils import format_datetime_melbourne
+app.jinja_env.filters['melbourne_time'] = format_datetime_melbourne
+
+# Initialize database
+with app.app_context():
+    db.create_all()
+    # 旧库升级：为已有 items 表添加 v2 新增列（SQLite 下 create_all 不会加列）
+    try:
+        from utils.db_migrate import run_upgrade
+        run_upgrade(db.engine)
+    except Exception as e:
+        import traceback
+        print(f"⚠ 数据库结构升级跳过或失败: {e}")
+        traceback.print_exc()
+    # 为已有 Item 补建 ItemInventory（若不存在）
+    for item in Item.query.all():
+        inv = ItemInventory.query.filter_by(item_id=item.id).first()
+        if inv is None:
+            db.session.add(ItemInventory(item_id=item.id, book_qty_case=0, book_qty_inner=0))
+    db.session.commit()
+    
+    # Check for first-run import
+    if Item.query.count() == 0:
+        initial_file = app.config['INITIAL_STOCKTAKE_FILE']
+        if initial_file.exists():
+            from utils.excel_importer import import_initial_stocktake
+            try:
+                import_initial_stocktake(str(initial_file), create_plan=False)
+                print(f"✓ 首次启动：已从 {initial_file} 导入初始产品列表")
+            except Exception as e:
+                print(f"⚠ 首次启动导入失败: {e}")
+
+if __name__ == '__main__':
+    # 从环境变量获取配置，Docker环境使用0.0.0.0，开发环境可以使用127.0.0.1
+    debug_mode = os.environ.get('FLASK_ENV') != 'production'
+    host = os.environ.get('FLASK_HOST', '0.0.0.0')
+    port = int(os.environ.get('FLASK_PORT', 8765))
+    
+    app.run(debug=debug_mode, host=host, port=port)
+

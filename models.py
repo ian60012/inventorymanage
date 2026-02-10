@@ -1,0 +1,175 @@
+from extensions import db
+from datetime import datetime
+from flask_login import UserMixin
+from werkzeug.security import generate_password_hash, check_password_hash
+
+class User(UserMixin, db.Model):
+    __tablename__ = 'users'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(80), unique=True, nullable=False)
+    email = db.Column(db.String(120), unique=True, nullable=False)
+    password_hash = db.Column(db.String(255), nullable=False)
+    role = db.Column(db.String(20), default='user')  # 'admin', 'manager', 'user'
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    is_active = db.Column(db.Boolean, default=True)
+    
+    def set_password(self, password):
+        self.password_hash = generate_password_hash(password)
+    
+    def check_password(self, password):
+        return check_password_hash(self.password_hash, password)
+    
+    def is_admin(self):
+        return self.role == 'admin'
+    
+    def is_manager(self):
+        return self.role in ['admin', 'manager']
+
+class Item(db.Model):
+    __tablename__ = 'items'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    item_code = db.Column(db.String(100), unique=True, nullable=False, index=True)
+    name = db.Column(db.String(200), nullable=False)
+    spec = db.Column(db.String(200))
+    pack_info = db.Column(db.String(100))  # e.g., "10包/箱"
+    base_unit = db.Column(db.String(20), default='pack')  # 'pack', 'case', etc.
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # 最低库存（安全库存）计算参数（手動填入）
+    # Safety Stock = (Max Daily Usage × Max Lead Time) − (Average Daily Usage × Average Lead Time)，单位：包
+    max_daily_usage = db.Column(db.Float, default=None)   # 最大日用量（包/天）
+    avg_daily_usage = db.Column(db.Float, default=None) # 平均日用量（包/天）
+    max_lead_time_days = db.Column(db.Integer, default=None)  # 最大提前期（天）
+    avg_lead_time_days = db.Column(db.Integer, default=None)  # 平均提前期（天）
+    packs_per_case = db.Column(db.Integer, default=1)    # 每箱包数，用于账面(箱+包)换算成总包数以便与安全库存比较
+    
+    def safety_stock_packs(self):
+        """计算安全库存（包）。公式：(最大日用量×最大提前期) - (平均日用量×平均提前期)，低于0视为0"""
+        if None in (self.max_daily_usage, self.avg_daily_usage, self.max_lead_time_days, self.avg_lead_time_days):
+            return None
+        v = (self.max_daily_usage * self.max_lead_time_days) - (self.avg_daily_usage * self.avg_lead_time_days)
+        return max(0.0, v)
+    
+    def __repr__(self):
+        return f'<Item {self.item_code}: {self.name}>'
+
+
+class ItemInventory(db.Model):
+    """按 Item 维度的当前账面库存（箱+包），由出入库驱动"""
+    __tablename__ = 'item_inventory'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    item_id = db.Column(db.Integer, db.ForeignKey('items.id'), nullable=False, unique=True)
+    book_qty_case = db.Column(db.Integer, default=0)
+    book_qty_inner = db.Column(db.Integer, default=0)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    item = db.relationship('Item', backref=db.backref('inventory', uselist=False))
+    
+    def total_packs(self, packs_per_case=1):
+        """账面总包数（用于与安全库存比较）。packs_per_case 来自 Item.packs_per_case"""
+        return self.book_qty_case * max(1, packs_per_case) + self.book_qty_inner
+    
+    def __repr__(self):
+        return f'<ItemInventory item_id={self.item_id} case={self.book_qty_case} inner={self.book_qty_inner}>'
+
+
+class StockMovement(db.Model):
+    """出入库及调整记录（仅 Item 维度，无库位）"""
+    __tablename__ = 'stock_movements'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    item_id = db.Column(db.Integer, db.ForeignKey('items.id'), nullable=False)
+    movement_type = db.Column(db.String(20), nullable=False)  # 'in', 'out', 'adjustment'
+    qty_case = db.Column(db.Integer, default=0)
+    qty_inner = db.Column(db.Integer, default=0)
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    
+    item = db.relationship('Item', backref='stock_movements')
+    user = db.relationship('User', backref='stock_movements')
+    
+    def __repr__(self):
+        return f'<StockMovement {self.movement_type} item_id={self.item_id}>'
+
+class Location(db.Model):
+    __tablename__ = 'locations'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), unique=True, nullable=False)
+    description = db.Column(db.Text)
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    def __repr__(self):
+        return f'<Location {self.name}>'
+
+class StocktakePlan(db.Model):
+    __tablename__ = 'stocktake_plans'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(200), nullable=False)
+    scope_text = db.Column(db.Text)
+    locations_text = db.Column(db.Text)
+    base_date = db.Column(db.Date)
+    status = db.Column(db.String(20), default='draft')  # 'draft', 'counting', 'reviewing', 'completed'
+    
+    # Checklist booleans
+    check_location = db.Column(db.Boolean, default=False)
+    check_item_code = db.Column(db.Boolean, default=False)
+    check_spec = db.Column(db.Boolean, default=False)
+    
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    
+    lines = db.relationship('StocktakeLine', backref='plan', lazy=True, cascade='all, delete-orphan')
+    
+    def __repr__(self):
+        return f'<StocktakePlan {self.name}>'
+
+class StocktakeLine(db.Model):
+    __tablename__ = 'stocktake_lines'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    plan_id = db.Column(db.Integer, db.ForeignKey('stocktake_plans.id'), nullable=False)
+    item_id = db.Column(db.Integer, db.ForeignKey('items.id'), nullable=False)
+    location_id = db.Column(db.Integer, db.ForeignKey('locations.id'), nullable=False)
+    
+    # Book quantities
+    book_qty_case = db.Column(db.Integer, default=0)
+    book_qty_inner = db.Column(db.Integer, default=0)
+    
+    # Counted quantities
+    counted_qty_case = db.Column(db.Integer)
+    counted_qty_inner = db.Column(db.Integer)
+    
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    item = db.relationship('Item', backref='stocktake_lines')
+    location = db.relationship('Location', backref='stocktake_lines')
+    
+    def __repr__(self):
+        return f'<StocktakeLine plan={self.plan_id} item={self.item_id}>'
+
+class AuditLog(db.Model):
+    __tablename__ = 'audit_logs'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    action = db.Column(db.String(100), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    details = db.Column(db.Text)  # JSON string or text
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    
+    user = db.relationship('User', backref='audit_logs')
+    
+    def __repr__(self):
+        return f'<AuditLog {self.action} at {self.created_at}>'
+

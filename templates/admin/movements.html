@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}出入库记录 - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>出入库记录</h1>
+    <p style="margin-top: 1rem; color: #666;">登记入库/出库会更新该产品的当前账面（箱+包）。</p>
+    
+    <form method="POST" style="margin-top: 1.5rem; max-width: 32rem;">
+        <div class="form-group">
+            <label for="item_id">产品</label>
+            <select id="item_id" name="item_id" required>
+                <option value="">请选择产品</option>
+                {% for it in items %}
+                <option value="{{ it.id }}">{{ it.item_code }} - {{ it.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label>类型</label>
+            <select name="movement_type">
+                <option value="in">入库</option>
+                <option value="out">出库</option>
+            </select>
+        </div>
+        <div class="form-group" style="display: flex; gap: 1rem;">
+            <div style="flex: 1;">
+                <label for="qty_case">箱数</label>
+                <input type="number" id="qty_case" name="qty_case" min="0" value="0">
+            </div>
+            <div style="flex: 1;">
+                <label for="qty_inner">包数</label>
+                <input type="number" id="qty_inner" name="qty_inner" min="0" value="0">
+            </div>
+        </div>
+        <div class="form-group">
+            <label for="notes">备注（若有批号请填入批号）</label>
+            <input type="text" id="notes" name="notes" placeholder="如单号、原因等">
+        </div>
+        <button type="submit" class="btn btn-success">登记</button>
+    </form>
+</div>
+
+<div class="card">
+    <h2>最近流水</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>时间</th>
+                <th>产品</th>
+                <th>类型</th>
+                <th>箱</th>
+                <th>包</th>
+                <th>操作人</th>
+                <th>备注</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for m in movements_page.items %}
+            <tr>
+                <td>{{ m.created_at|melbourne_time }}</td>
+                <td>{{ m.item.item_code }} - {{ m.item.name }}</td>
+                <td>
+                    {% if m.movement_type == 'in' %}<span style="color: #27ae60;">入库</span>
+                    {% elif m.movement_type == 'out' %}<span style="color: #e67e22;">出库</span>
+                    {% else %}<span style="color: #3498db;">调整</span>{% endif %}
+                </td>
+                <td>{{ m.qty_case }}</td>
+                <td>{{ m.qty_inner }}</td>
+                <td>{{ m.user.username if m.user else '-' }}</td>
+                <td>{{ m.notes or '-' }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="7" style="text-align: center; padding: 2rem;">暂无记录</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% if movements_page.pages > 1 %}
+    <div class="pagination" style="margin-top: 1rem;">
+        {% if movements_page.has_prev %}
+            <a href="{{ url_for('admin.movements', page=movements_page.prev_num) }}">上一页</a>
+        {% else %}
+            <span class="disabled">上一页</span>
+        {% endif %}
+        <span style="padding: 0.5rem 1rem;">第 {{ movements_page.page }} / {{ movements_page.pages }} 页</span>
+        {% if movements_page.has_next %}
+            <a href="{{ url_for('admin.movements', page=movements_page.next_num) }}">下一页</a>
+        {% else %}
+            <span class="disabled">下一页</span>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

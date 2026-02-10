@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}添加库位 - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>添加库位</h1>
+    <p style="margin-top: 1rem; color: #666;">盘点行需要「产品 + 库位」。添加库位后即可在盘点计划中选择该库位并添加盘点行。</p>
+    <form method="POST" style="margin-top: 2rem; max-width: 28rem;">
+        <div class="form-group">
+            <label for="name">库位名称</label>
+            <input type="text" id="name" name="name" required placeholder="例如：外冻库、主库">
+        </div>
+        <div class="form-group">
+            <label for="description">备注（可选）</label>
+            <input type="text" id="description" name="description" placeholder="说明">
+        </div>
+        <div style="margin-top: 2rem;">
+            <button type="submit" class="btn btn-success">添加</button>
+            <a href="{{ url_for('admin.locations_list') }}" class="btn" style="margin-left: 1rem;">返回库位列表</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

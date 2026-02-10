@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}编辑产品 - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>编辑产品</h1>
+    
+    <form method="POST" style="margin-top: 2rem;">
+        <div class="form-group">
+            <label for="item_code">物料编码</label>
+            <input type="text" id="item_code" value="{{ item.item_code }}" disabled>
+            <small style="display: block; color: #666; margin-top: 0.5rem;">物料编码不可修改</small>
+        </div>
+        
+        <div class="form-group">
+            <label for="name">物料名称</label>
+            <input type="text" id="name" name="name" value="{{ item.name }}" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="spec">规格</label>
+            <input type="text" id="spec" name="spec" value="{{ item.spec or '' }}">
+        </div>
+        
+        <div class="form-group">
+            <label for="pack_info">箱规</label>
+            <input type="text" id="pack_info" name="pack_info" value="{{ item.pack_info or '' }}" placeholder="例如: 10包/箱">
+        </div>
+        
+        <div class="form-group">
+            <label for="base_unit">基础单位</label>
+            <select id="base_unit" name="base_unit">
+                <option value="pack" {% if item.base_unit == 'pack' %}selected{% endif %}>包 (pack)</option>
+                <option value="case" {% if item.base_unit == 'case' %}selected{% endif %}>箱 (case)</option>
+                <option value="piece" {% if item.base_unit == 'piece' %}selected{% endif %}>件 (piece)</option>
+            </select>
+        </div>
+        
+        <div class="form-group">
+            <label>
+                <input type="checkbox" name="is_active" {% if item.is_active %}checked{% endif %}>
+                启用
+            </label>
+        </div>
+        
+        <hr style="margin: 2rem 0; border: 0; border-top: 1px solid #ddd;">
+        <h3 style="margin-bottom: 1rem;">最低库存（安全库存）计算参数</h3>
+        <p style="color: #666; font-size: 0.9rem; margin-bottom: 1rem;">公式：安全库存 = (最大日用量×最大提前期) − (平均日用量×平均提前期)，单位：包。用于与当前账面总包数比较，低于则预警。</p>
+        <div class="form-group">
+            <label for="max_daily_usage">最大日用量（包/天）</label>
+            <input type="number" step="any" id="max_daily_usage" name="max_daily_usage" value="{{ item.max_daily_usage or '' }}" placeholder="选填">
+        </div>
+        <div class="form-group">
+            <label for="avg_daily_usage">平均日用量（包/天）</label>
+            <input type="number" step="any" id="avg_daily_usage" name="avg_daily_usage" value="{{ item.avg_daily_usage or '' }}" placeholder="选填">
+        </div>
+        <div class="form-group">
+            <label for="max_lead_time_days">最大提前期（天）</label>
+            <input type="number" min="0" id="max_lead_time_days" name="max_lead_time_days" value="{{ item.max_lead_time_days or '' }}" placeholder="选填">
+        </div>
+        <div class="form-group">
+            <label for="avg_lead_time_days">平均提前期（天）</label>
+            <input type="number" min="0" id="avg_lead_time_days" name="avg_lead_time_days" value="{{ item.avg_lead_time_days or '' }}" placeholder="选填">
+        </div>
+        <div class="form-group">
+            <label for="packs_per_case">每箱包数</label>
+            <input type="number" min="1" id="packs_per_case" name="packs_per_case" value="{{ item.packs_per_case or 1 }}">
+            <small style="display: block; color: #666;">用于将账面（箱+包）换算成总包数，与安全库存比较</small>
+        </div>
+        
+        <div style="margin-top: 2rem;">
+            <button type="submit" class="btn btn-success">保存</button>
+            <a href="{{ url_for('admin.items_list') }}" class="btn" style="margin-left: 1rem;">取消</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
+

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}开设账户 - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>开设账户</h1>
+    <p style="margin-top: 1rem; color: #666;">仅管理员可创建新用户，请填写以下信息并选择权限。</p>
+    
+    <form method="POST" style="margin-top: 2rem; max-width: 28rem;">
+        <div class="form-group">
+            <label for="username">用户名</label>
+            <input type="text" id="username" name="username" required placeholder="登录用">
+        </div>
+        <div class="form-group">
+            <label for="email">邮箱</label>
+            <input type="email" id="email" name="email" required placeholder="唯一">
+        </div>
+        <div class="form-group">
+            <label for="password">密码</label>
+            <input type="password" id="password" name="password" required minlength="6" placeholder="至少 6 位">
+        </div>
+        <div class="form-group">
+            <label for="role">权限</label>
+            <select id="role" name="role">
+                <option value="user">普通用户 (user)</option>
+                <option value="manager">经理 (manager) — 可查看产品/盘点、出入库、调整账面</option>
+                <option value="admin">管理员 (admin) — 全部权限，可开设账户、导入Excel</option>
+            </select>
+        </div>
+        <div style="margin-top: 2rem;">
+            <button type="submit" class="btn btn-success">创建账户</button>
+            <a href="{{ url_for('admin.users_list') }}" class="btn" style="margin-left: 1rem;">返回用户列表</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
