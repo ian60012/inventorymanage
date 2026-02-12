@@ -23,8 +23,18 @@
         </div>
         
         <div class="form-group">
-            <label for="locations_text">盘点位置说明</label>
-            <textarea id="locations_text" name="locations_text" rows="2" placeholder="例如：A区、B区、冷冻库"></textarea>
+            <label for="location_id">盘点库区 *</label>
+            <select id="location_id" name="location_id" required>
+                <option value="">请选择库区</option>
+                {% for loc in locations %}
+                <option value="{{ loc.id }}">{{ loc.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        
+        <div class="form-group">
+            <label for="locations_text">盘点位置说明（可选）</label>
+            <textarea id="locations_text" name="locations_text" rows="2" placeholder="例如：A区、B区"></textarea>
         </div>
         
         <div class="form-group">
@@ -109,20 +119,6 @@
             });
         });
         </script>
-        
-        <div class="form-group">
-            <label>选择位置 *</label>
-            <div style="max-height: 150px; overflow-y: auto; border: 1px solid #ddd; padding: 1rem; margin-top: 0.5rem;">
-                {% for location in locations %}
-                <label style="display: block; margin-bottom: 0.5rem;">
-                    <input type="checkbox" name="selected_locations" value="{{ location.id }}">
-                    {{ location.name }}
-                </label>
-                {% else %}
-                <p style="color: #666;">暂无位置，系统会在导入时自动创建</p>
-                {% endfor %}
-            </div>
-        </div>
         
         <div style="margin-top: 2rem;">
             <button type="submit" class="btn btn-success">创建盘点计划</button>

@@ -7,15 +7,15 @@ from models import Item, ItemInventory, Location, StocktakePlan, StocktakeLine, 
 from datetime import datetime
 import json
 
-# 列名映射配置（集中管理，便于调整）
+# 列名映射配置（支持中英文表头，与 product_import_template.xlsx 英文列名一致）
 COLUMN_MAPPING = {
-    'location': ['区域', '库区', 'location', 'Location'],
-    'item_code': ['物料编码', 'item_code', 'Item Code'],
-    'name': ['物料名称', 'name', 'Name', '产品名称'],
-    'spec': ['规格', 'spec', 'Spec', 'Specification'],
-    'pack_info': ['单位', '箱规', 'pack_info', 'Pack Info', '单位/箱规'],
-    'book_qty_case': ['账面箱数', '账面数量_箱', 'book_qty_case', 'Book Qty Case'],
-    'book_qty_inner': ['账面包数', '账面数量_包', 'book_qty_inner', 'Book Qty Inner'],
+    'location': ['Zone', '区域', '库区', 'location', 'Location'],
+    'item_code': ['Item Code', '物料编码', 'item_code'],
+    'name': ['Product Name', '物料名称', 'name', 'Name', '产品名称'],
+    'spec': ['Spec', '规格', 'spec', 'Specification'],
+    'pack_info': ['Pack Info', '单位', '箱规', 'pack_info', '单位/箱规'],
+    'book_qty_case': ['Book Qty Case', '账面箱数', '账面数量_箱', 'book_qty_case'],
+    'book_qty_inner': ['Book Qty Inner', '账面包数', '账面数量_包', 'book_qty_inner'],
 }
 
 def find_column_index(header_row, possible_names):

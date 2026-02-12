@@ -84,7 +84,7 @@ def export_stocktake_to_excel(plan, lines):
         ("状态", status_map.get(plan.status, plan.status)),
         ("基准日期", plan.base_date.strftime('%Y-%m-%d') if plan.base_date else '-'),
         ("盘点范围", plan.scope_text or '-'),
-        ("盘点位置", plan.locations_text or '-'),
+        ("盘点位置说明", plan.locations_text or '-'),
         ("创建时间", format_datetime_melbourne(plan.created_at)),
         ("更新时间", format_datetime_melbourne(plan.updated_at) if plan.updated_at else '-'),
     ]
@@ -107,7 +107,7 @@ def export_stocktake_to_excel(plan, lines):
     
     # 2. 写入表头
     headers = [
-        "位置", "物料编码", "物料名称", "规格", "箱规",
+        "库区", "物料编码", "物料名称", "规格", "箱规",
         "账面箱数", "账面包数", "盘点箱数", "盘面包数",
         "差异箱数", "差异包数", "备注"
     ]

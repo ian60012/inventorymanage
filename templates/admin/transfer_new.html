@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block title %}新建挪库 - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>新建挪库</h1>
+    <p style="margin-top: 1rem; color: #666;">选择源库区、目标库区，添加多行产品（箱+包+备注）。</p>
+    
+    <form method="POST" id="transfer-form" style="margin-top: 1.5rem;">
+        <div style="display: flex; gap: 2rem; margin-bottom: 1.5rem;">
+            <div class="form-group">
+                <label>源库区 *</label>
+                <select name="from_location_id" required>
+                    <option value="">请选择</option>
+                    {% for loc in locations %}
+                    <option value="{{ loc.id }}">{{ loc.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>目标库区 *</label>
+                <select name="to_location_id" required>
+                    <option value="">请选择</option>
+                    {% for loc in locations %}
+                    <option value="{{ loc.id }}">{{ loc.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        
+        <h3>明细</h3>
+        <table style="margin-top: 0.5rem;">
+            <thead>
+                <tr>
+                    <th>产品</th>
+                    <th>箱数</th>
+                    <th>包数</th>
+                    <th>备注</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody id="lines-tbody">
+                <tr class="line-row">
+                    <td>
+                        <select name="item_id_0" class="line-item">
+                            <option value="">请选择</option>
+                            {% for it in items %}
+                            <option value="{{ it.id }}">{{ it.item_code }} - {{ it.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </td>
+                    <td><input type="number" name="qty_case_0" value="0" min="0" style="width: 80px;"></td>
+                    <td><input type="number" name="qty_inner_0" value="0" min="0" style="width: 80px;"></td>
+                    <td><input type="text" name="notes_0" placeholder="备注" style="width: 120px;"></td>
+                    <td><button type="button" class="btn btn-danger remove-line" style="padding: 0.25rem 0.5rem;">删</button></td>
+                </tr>
+            </tbody>
+        </table>
+        <button type="button" id="add-line" class="btn" style="margin-top: 0.5rem;">添加一行</button>
+        
+        <div style="margin-top: 2rem;">
+            <button type="submit" class="btn btn-success">保存</button>
+            <a href="{{ url_for('admin.transfers_list') }}" class="btn" style="margin-left: 1rem;">取消</a>
+        </div>
+    </form>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var tbody = document.getElementById('lines-tbody');
+    if (!tbody) return;
+    var lineIndex = 1;
+    var firstRow = tbody.querySelector('.line-row');
+    if (!firstRow) return;
+    var addBtn = document.getElementById('add-line');
+    if (addBtn) {
+        addBtn.addEventListener('click', function() {
+            var tr = firstRow.cloneNode(true);
+            var select = tr.querySelector('select.line-item');
+            var inputs = tr.querySelectorAll('input');
+            if (select) {
+                select.name = 'item_id_' + lineIndex;
+                select.value = '';
+            }
+            if (inputs.length >= 3) {
+                inputs[0].name = 'qty_case_' + lineIndex;
+                inputs[0].value = '0';
+                inputs[1].name = 'qty_inner_' + lineIndex;
+                inputs[1].value = '0';
+                inputs[2].name = 'notes_' + lineIndex;
+                inputs[2].value = '';
+            }
+            tbody.appendChild(tr);
+            lineIndex++;
+            bindRemove();
+        });
+    }
+    function bindRemove() {
+        tbody.querySelectorAll('.remove-line').forEach(function(btn) {
+            if (btn._bound) return;
+            btn._bound = true;
+            btn.addEventListener('click', function() {
+                if (tbody.querySelectorAll('.line-row').length <= 1) return;
+                btn.closest('tr').remove();
+            });
+        });
+    }
+    bindRemove();
+});
+</script>
+{% endblock %}

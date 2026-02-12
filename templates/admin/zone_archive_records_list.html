@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}库区封存记录 - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>库区封存记录</h1>
+    <p style="margin-top: 1rem; color: #666;">封存时库存并入目标库区的记录，仅管理员可查看。</p>
+    <div style="margin-top: 1rem;">
+        <a href="{{ url_for('admin.locations_list') }}" class="btn">返回库区列表</a>
+    </div>
+</div>
+
+<div class="card">
+    <table>
+        <thead>
+            <tr>
+                <th>时间</th>
+                <th>源库区</th>
+                <th>并入库区</th>
+                <th>明细</th>
+                <th>操作人</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in records %}
+            <tr>
+                <td>{{ r.archived_at|melbourne_time if r.archived_at else '-' }}</td>
+                <td>{{ r.from_location.name if r.from_location else '-' }}</td>
+                <td>{{ r.to_location.name if r.to_location else '-' }}</td>
+                <td>{{ r.details or '-' }}</td>
+                <td>{{ r.archived_by.username if r.archived_by else '-' }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="5" style="text-align: center; padding: 2rem;">暂无封存记录</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

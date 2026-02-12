@@ -5,9 +5,15 @@
 {% block content %}
 <div class="card">
     <h1>用户列表</h1>
-    <p style="margin-top: 1rem; color: #666;">仅管理员可查看。开设新账户请点击下方按钮。</p>
-    <div style="margin-top: 1rem;">
+    <p style="margin-top: 1rem; color: #666;">仅管理员可查看。默认不显示已封存用户；可封存/恢复/改密码。</p>
+    <div style="margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 1rem; align-items: center;">
         <a href="{{ url_for('admin.create_user') }}" class="btn btn-success">开设账户</a>
+        <form method="GET" action="{{ url_for('admin.users_list') }}" style="display: inline;">
+            <label style="margin-left: 0.5rem;">
+                <input type="checkbox" name="show_archived" value="1" {% if show_archived %}checked{% endif %} onchange="this.form.submit()">
+                显示已封存
+            </label>
+        </form>
     </div>
     
     <table style="margin-top: 2rem;">
@@ -19,6 +25,7 @@
                 <th>权限</th>
                 <th>状态</th>
                 <th>创建时间</th>
+                <th>操作</th>
             </tr>
         </thead>
         <tbody>
@@ -32,12 +39,25 @@
                     {% elif u.role == 'manager' %}经理
                     {% else %}普通用户{% endif %}
                 </td>
-                <td>{% if u.is_active %}<span style="color: #27ae60;">启用</span>{% else %}<span style="color: #e74c3c;">停用</span>{% endif %}</td>
+                <td>{% if u.is_active %}<span style="color: #27ae60;">启用</span>{% else %}<span style="color: #95a5a6;">已封存</span>{% endif %}</td>
                 <td>{{ u.created_at.strftime('%Y-%m-%d %H:%M') if u.created_at else '-' }}</td>
+                <td>
+                    {% if u.is_active %}
+                    <a href="{{ url_for('admin.user_reset_password', user_id=u.id) }}" class="btn" style="padding: 0.25rem 0.5rem; font-size: 0.9rem;">改密码</a>
+                    <form method="POST" action="{{ url_for('admin.user_archive', user_id=u.id) }}" style="display: inline;">
+                        <button type="submit" class="btn btn-danger" style="padding: 0.25rem 0.5rem; font-size: 0.9rem;" onclick="return confirm('确认封存用户 {{ u.username }}？封存后该用户无法登录。');">封存</button>
+                    </form>
+                    {% else %}
+                    <form method="POST" action="{{ url_for('admin.user_restore', user_id=u.id) }}" style="display: inline;">
+                        <button type="submit" class="btn btn-success" style="padding: 0.25rem 0.5rem; font-size: 0.9rem;">恢复</button>
+                    </form>
+                    <a href="{{ url_for('admin.user_reset_password', user_id=u.id) }}" class="btn" style="padding: 0.25rem 0.5rem; font-size: 0.9rem;">改密码</a>
+                    {% endif %}
+                </td>
             </tr>
             {% else %}
             <tr>
-                <td colspan="6" style="text-align: center; padding: 2rem;">暂无用户</td>
+                <td colspan="7" style="text-align: center; padding: 2rem;">暂无用户</td>
             </tr>
             {% endfor %}
         </tbody>

@@ -170,10 +170,12 @@
         <a href="{{ url_for('main.dashboard') }}">首页</a>
         <span style="margin-right: 1rem; font-size: 0.85rem; opacity: 0.9;">v{{ app_version }}</span>
         {% if current_user.is_authenticated %}
-            <a href="{{ url_for('admin.movements') }}">出入库</a>
             <a href="{{ url_for('admin.stocktakes_list') }}">盘点计划</a>
             {% if current_user.is_manager() %}
-                <a href="{{ url_for('admin.locations_list') }}">库位</a>
+                <a href="{{ url_for('admin.in_out_docs_list') }}">出入库单</a>
+                <a href="{{ url_for('admin.transfers_list') }}">挪库</a>
+                <a href="{{ url_for('admin.zone_inventory_report') }}">库区库存</a>
+                <a href="{{ url_for('admin.locations_list') }}">库区</a>
                 <a href="{{ url_for('admin.inventory_adjust') }}">调整账面</a>
                 <a href="{{ url_for('admin.items_list') }}">产品列表</a>
             {% endif %}

@@ -1,40 +1,44 @@
-# Excel文件格式说明
+# Excel 导入格式说明
 
 ## 文件要求
 
 - 文件格式：`.xlsx` (Excel 2007+)
-- 编码：UTF-8兼容
-- 文件位置：`data/盘点模板.xlsx`（首次启动自动导入）或通过管理员界面上传
+- 编码：UTF-8 兼容
+- 下载模板：管理员后台「下载导入模板」得到 **product_import_template.xlsx**（英文文件名）
+- 首次启动：可将模板放入 `data/product_import_template.xlsx` 自动导入，或通过管理员界面上传
 
 ## 表格结构
 
-Excel文件应包含一个详情表格，表头行包含以下列（列名可以是以下任意一种）：
+Excel 应包含一个表头行，列名支持**英文或中文**（以下任一种均可识别）：
 
 ### 必需列
 
-| 列名（中文） | 列名（英文） | 字段名 | 说明 | 示例 |
-|------------|------------|--------|------|------|
-| 物料编码 | item_code, Item Code | item_code | **必填**，产品唯一编码 | "SKU001" |
-| 物料名称 | name, Name, 产品名称 | name | 产品名称 | "苹果汁" |
+| 英文列名 | 中文列名 | 字段名 | 说明 | 示例 |
+|----------|----------|--------|------|------|
+| Item Code | 物料编码 | item_code | **必填**，产品唯一编码 | SKU001 |
+| Product Name | 物料名称 | name | **必填**，产品名称 | 苹果汁 |
 
 ### 可选列
 
-| 列名（中文） | 列名（英文） | 字段名 | 说明 | 示例 |
-|------------|------------|--------|------|------|
-| 区域 / 库区 | location, Location | location | 库存位置 | "A区" |
-| 规格 | spec, Spec, Specification | spec | 产品规格 | "500ml" |
-| 单位 / 箱规 | pack_info, Pack Info, 单位/箱规 | pack_info | 包装信息 | "10包/箱" |
-| 账面箱数 | 账面数量_箱, book_qty_case, Book Qty Case | book_qty_case | 账面箱数（创建计划时使用） | 100 |
-| 账面包数 | 账面数量_包, book_qty_inner, Book Qty Inner | book_qty_inner | 账面包数（创建计划时使用） | 50 |
+| 英文列名 | 中文列名 | 字段名 | 说明 | 示例 |
+|----------|----------|--------|------|------|
+| Zone | 区域 / 库区 | location | 库区名称（创建计划时使用） | HQ Freezer |
+| Spec | 规格 | spec | 产品规格 | 500ml |
+| Pack Info | 单位 / 箱规 | pack_info | 包装信息 | 10/case |
+| Book Qty Case | 账面箱数 | book_qty_case | 账面箱数 | 100 |
+| Book Qty Inner | 账面包数 | book_qty_inner | 账面包数 | 50 |
 
-## 示例Excel结构
+## 标准模板结构（product_import_template.xlsx）
+
+- 工作表名称：**Product List**
+- 第 1 行：英文表头（Zone, Item Code, Product Name, Spec, Pack Info, Book Qty Case, Book Qty Inner）
+- 第 2 行起：数据行；底部为说明行
 
 ```
-| 区域 | 物料编码 | 物料名称 | 规格 | 箱规 | 账面箱数 | 账面包数 |
-|------|---------|---------|------|------|---------|---------|
-| A区  | SKU001  | 苹果汁   | 500ml| 10包/箱| 100     | 50      |
-| A区  | SKU002  | 橙汁     | 500ml| 12包/箱| 80      | 40      |
-| B区  | SKU001  | 苹果汁   | 500ml| 10包/箱| 50      | 25      |
+| Zone       | Item Code | Product Name | Spec  | Pack Info | Book Qty Case | Book Qty Inner |
+|------------|-----------|--------------|-------|-----------|---------------|----------------|
+| HQ Freezer | SKU001    | Apple Juice  | 500ml | 10/case   | 100           | 50             |
+| HQ Freezer | SKU002    | Orange Juice | 500ml | 12/case   | 80            | 40             |
 ```
 
 ## 去重规则

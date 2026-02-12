@@ -1,21 +1,34 @@
 {% extends "base.html" %}
 
-{% block title %}库位列表 - 库存管理系统{% endblock %}
+{% block title %}库区列表 - 库存管理系统{% endblock %}
 
 {% block content %}
 <div class="card">
-    <h1>库位列表</h1>
-    <p style="margin-top: 1rem; color: #666;">盘点计划中的每一行需要「产品 + 库位」。若无库位，请先添加库位后再添加盘点行。</p>
-    {% if current_user.is_manager() %}
-    <div style="margin-top: 1rem;">
-        <a href="{{ url_for('admin.location_new') }}" class="btn btn-success">添加库位</a>
+    <h1>库区列表</h1>
+    <p style="margin-top: 1rem; color: #666;">出入库、挪库、盘点均按库区操作；可在此维护库区。默认不显示已封存库区。</p>
+    <div style="margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 1rem; align-items: center;">
+        {% if current_user.is_manager() %}
+        <a href="{{ url_for('admin.location_new') }}" class="btn btn-success">添加库区</a>
+        {% endif %}
+        {% if current_user.is_admin() %}
+        <a href="{{ url_for('admin.zone_archive_records_list') }}" class="btn">封存记录</a>
+        <form method="GET" action="{{ url_for('admin.locations_list') }}" style="display: inline;">
+            <label style="margin-left: 1rem;">
+                <input type="checkbox" name="show_archived" value="1" {% if show_archived %}checked{% endif %} onchange="this.form.submit()">
+                显示已封存
+            </label>
+        </form>
+        {% endif %}
     </div>
-    {% endif %}
     <table style="margin-top: 2rem;">
         <thead>
             <tr>
-                <th>库位名称</th>
+                <th>库区名称</th>
                 <th>备注</th>
+                <th>状态</th>
+                {% if current_user.is_admin() %}
+                <th>操作</th>
+                {% endif %}
             </tr>
         </thead>
         <tbody>
@@ -23,11 +36,22 @@
             <tr>
                 <td>{{ loc.name }}</td>
                 <td>{{ loc.description or '-' }}</td>
+                <td>{% if loc.is_active %}<span style="color: #27ae60;">启用</span>{% else %}<span style="color: #95a5a6;">已封存</span>{% endif %}</td>
+                {% if current_user.is_admin() %}
+                <td>
+                    {% if loc.is_active %}
+                    <a href="{{ url_for('admin.location_archive', location_id=loc.id) }}" class="btn btn-danger" style="padding: 0.25rem 0.5rem; font-size: 0.9rem;">封存</a>
+                    {% else %}
+                    <span style="color: #95a5a6;">—</span>
+                    {% endif %}
+                </td>
+                {% endif %}
             </tr>
             {% else %}
             <tr>
-                <td colspan="2" style="text-align: center; padding: 2rem; color: #666;">
-                    暂无库位。{% if current_user.is_manager() %}<a href="{{ url_for('admin.location_new') }}">点击添加库位</a>{% else %}请联系经理或管理员添加。{% endif %}
+                <td colspan="{% if current_user.is_admin() %}4{% else %}3{% endif %}" style="text-align: center; padding: 2rem; color: #666;">
+                    {% if show_archived %}暂无库区（含已封存）。{% else %}暂无启用库区。{% if current_user.is_admin() %}<a href="{{ url_for('admin.locations_list', show_archived=1) }}">显示已封存</a>{% endif %}{% endif %}
+                    {% if current_user.is_manager() and not show_archived %}<a href="{{ url_for('admin.location_new') }}">添加库区</a>{% endif %}
                 </td>
             </tr>
             {% endfor %}

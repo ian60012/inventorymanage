@@ -32,7 +32,12 @@ login_manager.login_view = 'auth.login'
 login_manager.login_message = '请先登录'
 
 # Import models (must be after db initialization)
-from models import Item, ItemInventory, StockMovement, StocktakePlan, StocktakeLine, Location, AuditLog, User
+from models import (
+    Item, ItemInventory, ItemZoneInventory, StockMovement,
+    InOutDoc, InOutLine, StockTransfer,
+    StocktakePlan, StocktakeLine, Location, AuditLog, User,
+    ZoneArchiveRecord,
+)
 
 @login_manager.user_loader
 def load_user(user_id):
@@ -67,6 +72,26 @@ with app.app_context():
         if inv is None:
             db.session.add(ItemInventory(item_id=item.id, book_qty_case=0, book_qty_inner=0))
     db.session.commit()
+
+    # v3: 种子库区（若不存在）并将现有总账迁移到默认库区 HQ Freezer
+    _default_zone_names = ['室內凍庫', '外凍櫃', '悉尼倉庫', '試吃庫', 'HQ Freezer']
+    for name in _default_zone_names:
+        if Location.query.filter_by(name=name).first() is None:
+            db.session.add(Location(name=name, is_active=True))
+    db.session.commit()
+    default_zone = Location.query.filter_by(name='HQ Freezer').first()
+    if default_zone:
+        for inv in ItemInventory.query.all():
+            zi = ItemZoneInventory.query.filter_by(item_id=inv.item_id, location_id=default_zone.id).first()
+            if zi is None:
+                zi = ItemZoneInventory(
+                    item_id=inv.item_id,
+                    location_id=default_zone.id,
+                    book_qty_case=inv.book_qty_case,
+                    book_qty_inner=inv.book_qty_inner,
+                )
+                db.session.add(zi)
+        db.session.commit()
     
     # Check for first-run import
     if Item.query.count() == 0:

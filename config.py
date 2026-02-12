@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 # 版本号：部署后若页面显示此版本，说明新代码已生效（含出入库、最低库存预警、仪表板等）
-APP_VERSION = '2.0'
+APP_VERSION = '2.1'
 
 class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY') or 'dev-secret-key-change-in-production'
@@ -25,5 +25,5 @@ class Config:
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16MB max file size
     
     # Initial import file
-    INITIAL_STOCKTAKE_FILE = UPLOAD_FOLDER / '盘点模板.xlsx'
+    INITIAL_STOCKTAKE_FILE = UPLOAD_FOLDER / 'product_import_template.xlsx'
 

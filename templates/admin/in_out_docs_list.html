@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block title %}出入库单 - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>出入库单</h1>
+    <p style="margin-top: 1rem; color: #666;">按库区、单号、日期、产品、建立人筛选；支持导出。</p>
+    
+    <div style="margin-top: 1rem;">
+        <a href="{{ url_for('admin.in_out_doc_new_in') }}" class="btn btn-success">新建入库单</a>
+        <a href="{{ url_for('admin.in_out_doc_new_out') }}" class="btn" style="margin-left: 0.5rem;">新建出库单</a>
+        <a href="{{ url_for('admin.export_in_out_docs') }}" class="btn" style="margin-left: 0.5rem;">导出明细</a>
+    </div>
+    
+    <form method="GET" action="{{ url_for('admin.in_out_docs_list') }}" style="margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end;">
+        <div class="form-group" style="margin-bottom: 0;">
+            <label>类型</label>
+            <select name="doc_type" style="width: auto;">
+                <option value="">全部</option>
+                <option value="in" {% if doc_type == 'in' %}selected{% endif %}>入库</option>
+                <option value="out" {% if doc_type == 'out' %}selected{% endif %}>出库</option>
+            </select>
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+            <label>单号</label>
+            <input type="text" name="doc_no" value="{{ doc_no or '' }}" placeholder="单号" style="width: 140px;">
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+            <label>日期起</label>
+            <input type="date" name="date_from" value="{{ date_from or '' }}" style="width: auto;">
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+            <label>日期止</label>
+            <input type="date" name="date_to" value="{{ date_to or '' }}" style="width: auto;">
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+            <label>库区</label>
+            <select name="location_id" style="width: auto;">
+                <option value="">全部</option>
+                {% for loc in locations %}
+                <option value="{{ loc.id }}" {% if location_id == loc.id %}selected{% endif %}>{{ loc.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+            <label>产品</label>
+            <select name="item_id" style="width: auto; min-width: 180px;">
+                <option value="">全部</option>
+                {% for it in items %}
+                <option value="{{ it.id }}" {% if item_id == it.id %}selected{% endif %}>{{ it.item_code }} - {{ it.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+            <label>建立人</label>
+            <select name="created_by_id" style="width: auto;">
+                <option value="">全部</option>
+                {% for u in users %}
+                <option value="{{ u.id }}" {% if created_by_id == u.id %}selected{% endif %}>{{ u.username }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn">查询</button>
+    </form>
+</div>
+
+<div class="card">
+    <h2>单据统计 (第 {{ docs_page.page }} / {{ docs_page.pages }} 页)</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>单号</th>
+                <th>类型</th>
+                <th>日期</th>
+                <th>库区</th>
+                <th>INVOICE</th>
+                <th>建立人</th>
+                <th>建立时间</th>
+                <th>行数</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for doc in docs_page.items %}
+            <tr>
+                <td>{{ doc.doc_no }}</td>
+                <td>{% if doc.doc_type == 'in' %}<span style="color: #27ae60;">入库</span>{% else %}<span style="color: #e67e22;">出库</span>{% endif %}</td>
+                <td>{{ doc.doc_date.strftime('%Y-%m-%d') if doc.doc_date else '-' }}</td>
+                <td>{{ doc.location.name if doc.location else '-' }}</td>
+                <td>{{ doc.invoice_number or '-' }}</td>
+                <td>{{ doc.created_by.username if doc.created_by else '-' }}</td>
+                <td>{{ doc.created_at|melbourne_time if doc.created_at else '-' }}</td>
+                <td>{{ doc.lines|length }}</td>
+                <td><a href="{{ url_for('admin.in_out_doc_detail', doc_id=doc.id) }}">查看</a></td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="9" style="text-align: center; padding: 2rem;">暂无单据</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% if docs_page.pages > 1 %}
+    <div class="pagination" style="margin-top: 1rem;">
+        {% if docs_page.has_prev %}
+            <a href="{{ url_for('admin.in_out_docs_list', page=docs_page.prev_num, doc_type=doc_type, doc_no=doc_no, date_from=date_from, date_to=date_to, location_id=location_id, created_by_id=created_by_id, item_id=item_id) }}">上一页</a>
+        {% endif %}
+        <span style="padding: 0.5rem 1rem;">第 {{ docs_page.page }} / {{ docs_page.pages }} 页</span>
+        {% if docs_page.has_next %}
+            <a href="{{ url_for('admin.in_out_docs_list', page=docs_page.next_num, doc_type=doc_type, doc_no=doc_no, date_from=date_from, date_to=date_to, location_id=location_id, created_by_id=created_by_id, item_id=item_id) }}">下一页</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

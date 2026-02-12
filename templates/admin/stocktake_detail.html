@@ -27,19 +27,20 @@
         </div>
     </div>
     
-    {% if plan.scope_text or plan.locations_text %}
     <div style="margin-top: 1rem; padding: 1rem; background-color: #f8f9fa; border-radius: 4px;">
+        {% if plan.location %}
+        <p><strong>盘点库区：</strong>{{ plan.location.name }}</p>
+        {% endif %}
         {% if plan.scope_text %}
         <p><strong>盘点范围：</strong>{{ plan.scope_text }}</p>
         {% endif %}
         {% if plan.locations_text %}
-        <p><strong>盘点位置：</strong>{{ plan.locations_text }}</p>
+        <p><strong>盘点位置说明：</strong>{{ plan.locations_text }}</p>
         {% endif %}
         {% if plan.base_date %}
         <p><strong>基准日期：</strong>{{ plan.base_date.strftime('%Y-%m-%d') }}</p>
         {% endif %}
     </div>
-    {% endif %}
 </div>
 
 <div class="card">
@@ -63,7 +64,7 @@
             <table>
                 <thead>
                     <tr>
-                        <th>位置</th>
+                        <th>库区</th>
                         <th>物料编码</th>
                         <th>物料名称</th>
                         <th>规格</th>

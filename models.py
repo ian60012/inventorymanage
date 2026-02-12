@@ -59,7 +59,7 @@ class Item(db.Model):
 
 
 class ItemInventory(db.Model):
-    """按 Item 维度的当前账面库存（箱+包），由出入库驱动"""
+    """按 Item 维度的当前账面库存（箱+包），由出入库驱动；与库区库存同步汇总"""
     __tablename__ = 'item_inventory'
     
     id = db.Column(db.Integer, primary_key=True)
@@ -78,24 +78,111 @@ class ItemInventory(db.Model):
         return f'<ItemInventory item_id={self.item_id} case={self.book_qty_case} inner={self.book_qty_inner}>'
 
 
+class ItemZoneInventory(db.Model):
+    """按 Item + 库区(Location) 维度的当前账面库存（箱+包）"""
+    __tablename__ = 'item_zone_inventory'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    item_id = db.Column(db.Integer, db.ForeignKey('items.id'), nullable=False)
+    location_id = db.Column(db.Integer, db.ForeignKey('locations.id'), nullable=False)
+    book_qty_case = db.Column(db.Integer, default=0)
+    book_qty_inner = db.Column(db.Integer, default=0)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    __table_args__ = (db.UniqueConstraint('item_id', 'location_id', name='uq_item_zone_inventory'),)
+    
+    item = db.relationship('Item', backref='zone_inventories')
+    location = db.relationship('Location', backref='zone_inventories')
+    
+    def total_packs(self, packs_per_case=1):
+        return self.book_qty_case * max(1, packs_per_case) + self.book_qty_inner
+    
+    def __repr__(self):
+        return f'<ItemZoneInventory item_id={self.item_id} location_id={self.location_id}>'
+
+
 class StockMovement(db.Model):
-    """出入库及调整记录（仅 Item 维度，无库位）"""
+    """出入库及调整记录；可关联库区与出入库单"""
     __tablename__ = 'stock_movements'
     
     id = db.Column(db.Integer, primary_key=True)
     item_id = db.Column(db.Integer, db.ForeignKey('items.id'), nullable=False)
-    movement_type = db.Column(db.String(20), nullable=False)  # 'in', 'out', 'adjustment'
+    movement_type = db.Column(db.String(20), nullable=False)  # 'in', 'out', 'adjustment', 'transfer'
+    qty_case = db.Column(db.Integer, default=0)
+    qty_inner = db.Column(db.Integer, default=0)
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    location_id = db.Column(db.Integer, db.ForeignKey('locations.id'))  # 库区（出入库时）
+    in_out_doc_id = db.Column(db.Integer, db.ForeignKey('in_out_docs.id'))
+    
+    item = db.relationship('Item', backref='stock_movements')
+    user = db.relationship('User', backref='stock_movements')
+    location = db.relationship('Location', backref='stock_movements')
+    
+    def __repr__(self):
+        return f'<StockMovement {self.movement_type} item_id={self.item_id}>'
+
+
+class InOutDoc(db.Model):
+    """出入库单（一张单单一方向、单一库区）"""
+    __tablename__ = 'in_out_docs'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    doc_no = db.Column(db.String(80), unique=True, nullable=False, index=True)  # 入库单号 20260212-001 或 出库单号(INVOICE)
+    doc_type = db.Column(db.String(10), nullable=False)  # 'in' | 'out'
+    location_id = db.Column(db.Integer, db.ForeignKey('locations.id'), nullable=False)
+    doc_date = db.Column(db.Date, nullable=False)
+    invoice_number = db.Column(db.String(120))  # 入库可选填，出库即单号
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    
+    location = db.relationship('Location', backref='in_out_docs')
+    created_by = db.relationship('User', backref='in_out_docs')
+    lines = db.relationship('InOutLine', backref='doc', lazy=True, cascade='all, delete-orphan', order_by='InOutLine.id')
+    
+    def __repr__(self):
+        return f'<InOutDoc {self.doc_no} {self.doc_type}>'
+
+
+class InOutLine(db.Model):
+    """出入库单明细（每行一个产品，箱+包+备注）"""
+    __tablename__ = 'in_out_lines'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    doc_id = db.Column(db.Integer, db.ForeignKey('in_out_docs.id'), nullable=False)
+    item_id = db.Column(db.Integer, db.ForeignKey('items.id'), nullable=False)
+    qty_case = db.Column(db.Integer, default=0)
+    qty_inner = db.Column(db.Integer, default=0)
+    notes = db.Column(db.Text)
+    
+    item = db.relationship('Item', backref='in_out_lines')
+    
+    def __repr__(self):
+        return f'<InOutLine doc_id={self.doc_id} item_id={self.item_id}>'
+
+
+class StockTransfer(db.Model):
+    """挪库记录：从一库区移至另一库区"""
+    __tablename__ = 'stock_transfers'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    item_id = db.Column(db.Integer, db.ForeignKey('items.id'), nullable=False)
+    from_location_id = db.Column(db.Integer, db.ForeignKey('locations.id'), nullable=False)
+    to_location_id = db.Column(db.Integer, db.ForeignKey('locations.id'), nullable=False)
     qty_case = db.Column(db.Integer, default=0)
     qty_inner = db.Column(db.Integer, default=0)
     notes = db.Column(db.Text)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'))
     
-    item = db.relationship('Item', backref='stock_movements')
-    user = db.relationship('User', backref='stock_movements')
+    item = db.relationship('Item', backref='stock_transfers')
+    from_location = db.relationship('Location', foreign_keys=[from_location_id])
+    to_location = db.relationship('Location', foreign_keys=[to_location_id])
+    user = db.relationship('User', backref='stock_transfers')
     
     def __repr__(self):
-        return f'<StockMovement {self.movement_type} item_id={self.item_id}>'
+        return f'<StockTransfer item_id={self.item_id} {self.from_location_id}->{self.to_location_id}>'
 
 class Location(db.Model):
     __tablename__ = 'locations'
@@ -103,11 +190,30 @@ class Location(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), unique=True, nullable=False)
     description = db.Column(db.Text)
-    is_active = db.Column(db.Boolean, default=True)
+    is_active = db.Column(db.Boolean, default=True)  # False = 已封存（不可恢复）
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     
     def __repr__(self):
         return f'<Location {self.name}>'
+
+
+class ZoneArchiveRecord(db.Model):
+    """库区封存时的合并记录：源库区库存并入目标库区后源区封存"""
+    __tablename__ = 'zone_archive_records'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    from_location_id = db.Column(db.Integer, db.ForeignKey('locations.id'), nullable=False)
+    to_location_id = db.Column(db.Integer, db.ForeignKey('locations.id'), nullable=False)
+    archived_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    archived_by_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    details = db.Column(db.Text)  # 合并明细摘要（可选 JSON 或文本）
+    
+    from_location = db.relationship('Location', foreign_keys=[from_location_id])
+    to_location = db.relationship('Location', foreign_keys=[to_location_id])
+    archived_by = db.relationship('User', backref='zone_archive_records')
+    
+    def __repr__(self):
+        return f'<ZoneArchiveRecord {self.from_location_id}->{self.to_location_id}>'
 
 class StocktakePlan(db.Model):
     __tablename__ = 'stocktake_plans'
@@ -118,6 +224,7 @@ class StocktakePlan(db.Model):
     locations_text = db.Column(db.Text)
     base_date = db.Column(db.Date)
     status = db.Column(db.String(20), default='draft')  # 'draft', 'counting', 'reviewing', 'completed'
+    location_id = db.Column(db.Integer, db.ForeignKey('locations.id'))  # 盘点库区（按库区盘点）
     
     # Checklist booleans
     check_location = db.Column(db.Boolean, default=False)
@@ -128,6 +235,7 @@ class StocktakePlan(db.Model):
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     created_by_id = db.Column(db.Integer, db.ForeignKey('users.id'))
     
+    location = db.relationship('Location', backref='stocktake_plans')
     lines = db.relationship('StocktakeLine', backref='plan', lazy=True, cascade='all, delete-orphan')
     
     def __repr__(self):

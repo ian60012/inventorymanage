@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}库区库存报表 - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>库区库存报表</h1>
+    <p style="margin-top: 1rem; color: #666;">按库区汇总各产品账面库存（箱+包）。</p>
+    <div style="margin-top: 1rem;">
+        <a href="{{ url_for('admin.export_zone_inventory') }}" class="btn btn-success">导出Excel</a>
+    </div>
+</div>
+
+{% for loc, rows in result %}
+<div class="card">
+    <h2>{{ loc.name }}</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>产品编码</th>
+                <th>产品名称</th>
+                <th>规格</th>
+                <th>箱规</th>
+                <th>账面箱数</th>
+                <th>账面包数</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item, zi in rows %}
+            <tr>
+                <td>{{ item.item_code }}</td>
+                <td>{{ item.name }}</td>
+                <td>{{ item.spec or '-' }}</td>
+                <td>{{ item.pack_info or '-' }}</td>
+                <td>{{ zi.book_qty_case if zi else 0 }}</td>
+                <td>{{ zi.book_qty_inner if zi else 0 }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="6" style="text-align: center; padding: 1rem;">该库区暂无产品数据</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endfor %}
+{% endblock %}

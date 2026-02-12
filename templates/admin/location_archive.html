@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}封存库区 - {{ loc.name }} - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>封存库区：{{ loc.name }}</h1>
+    <p style="margin-top: 1rem; color: #666;">
+        封存后将把本库区所有产品的库存并入您选择的目标库区，本区库存归零并设为已封存。<strong>封存后不可恢复。</strong>
+    </p>
+    
+    <form method="POST" style="margin-top: 1.5rem;">
+        <div class="form-group">
+            <label>并入目标库区 *</label>
+            <select name="to_location_id" required>
+                <option value="">请选择目标库区</option>
+                {% for l in active_locations %}
+                <option value="{{ l.id }}">{{ l.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div style="margin-top: 1.5rem;">
+            <button type="submit" class="btn btn-danger" onclick="return confirm('确认封存库区「{{ loc.name }}」？库存将并入目标库区且不可恢复。');">确认封存</button>
+            <a href="{{ url_for('admin.locations_list') }}" class="btn" style="margin-left: 1rem;">取消</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block title %}挪库记录 - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>挪库记录</h1>
+    <p style="margin-top: 1rem; color: #666;">产品在库区之间的移动记录。</p>
+    <div style="margin-top: 1rem;">
+        <a href="{{ url_for('admin.transfer_new') }}" class="btn btn-success">新建挪库</a>
+        <a href="{{ url_for('admin.export_transfers') }}" class="btn" style="margin-left: 0.5rem;">导出</a>
+    </div>
+</div>
+
+<div class="card">
+    <table>
+        <thead>
+            <tr>
+                <th>时间</th>
+                <th>产品</th>
+                <th>源库区</th>
+                <th>目标库区</th>
+                <th>箱数</th>
+                <th>包数</th>
+                <th>备注</th>
+                <th>操作人</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for t in transfers_page.items %}
+            <tr>
+                <td>{{ t.created_at|melbourne_time if t.created_at else '-' }}</td>
+                <td>{{ t.item.item_code if t.item else '-' }} - {{ t.item.name if t.item else '-' }}</td>
+                <td>{{ t.from_location.name if t.from_location else '-' }}</td>
+                <td>{{ t.to_location.name if t.to_location else '-' }}</td>
+                <td>{{ t.qty_case }}</td>
+                <td>{{ t.qty_inner }}</td>
+                <td>{{ t.notes or '-' }}</td>
+                <td>{{ t.user.username if t.user else '-' }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="8" style="text-align: center; padding: 2rem;">暂无挪库记录</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% if transfers_page.pages > 1 %}
+    <div class="pagination" style="margin-top: 1rem;">
+        {% if transfers_page.has_prev %}
+            <a href="{{ url_for('admin.transfers_list', page=transfers_page.prev_num) }}">上一页</a>
+        {% endif %}
+        <span style="padding: 0.5rem 1rem;">第 {{ transfers_page.page }} / {{ transfers_page.pages }} 页</span>
+        {% if transfers_page.has_next %}
+            <a href="{{ url_for('admin.transfers_list', page=transfers_page.next_num) }}">下一页</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
