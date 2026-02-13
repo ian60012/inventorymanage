@@ -38,10 +38,35 @@
             </select>
         </div>
 
+        <hr style="margin: 2rem 0; border: 0; border-top: 1px solid #ddd;">
+        <h3 style="margin-bottom: 1rem;">安全库存</h3>
         <div class="form-group">
-            <label for="safety_stock">安全库存</label>
+            <label for="safety_stock">安全库存 — 直接填入</label>
             <input type="number" step="any" id="safety_stock" name="safety_stock" placeholder="选填，低于此值将预警">
-            <small style="display: block; color: #666; margin-top: 0.5rem;">单位与计量单位一致，低于此数值时 Dashboard 会预警</small>
+            <small style="display: block; color: #666; margin-top: 0.5rem;">手动指定安全库存数值（单位与计量单位一致），低于此数值时 Dashboard 会预警</small>
+        </div>
+
+        <hr style="margin: 2rem 0; border: 0; border-top: 1px dashed #ddd;">
+        <h3 style="margin-bottom: 0.5rem;">安全库存计算参数</h3>
+        <p style="color: #666; font-size: 0.9rem; margin-bottom: 1rem;">
+            公式：安全库存 = (最大日用量 × 最大提前期) − (平均日用量 × 平均提前期)。<br>
+            四项皆填则自动计算并<strong>优先使用</strong>计算值；否则使用上方手动输入值。
+        </p>
+        <div class="form-group">
+            <label for="max_daily_usage">最大日用量（单位/天）</label>
+            <input type="number" step="any" id="max_daily_usage" name="max_daily_usage" placeholder="选填">
+        </div>
+        <div class="form-group">
+            <label for="avg_daily_usage">平均日用量（单位/天）</label>
+            <input type="number" step="any" id="avg_daily_usage" name="avg_daily_usage" placeholder="选填">
+        </div>
+        <div class="form-group">
+            <label for="max_lead_time_days">最大提前期（天）</label>
+            <input type="number" min="0" id="max_lead_time_days" name="max_lead_time_days" placeholder="选填">
+        </div>
+        <div class="form-group">
+            <label for="avg_lead_time_days">平均提前期（天）</label>
+            <input type="number" min="0" id="avg_lead_time_days" name="avg_lead_time_days" placeholder="选填">
         </div>
 
         <div style="margin-top: 2rem;">

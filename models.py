@@ -308,6 +308,29 @@ class RawItem(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
+    # 安全库存计算参数（选填，四项皆填则自动计算，否则使用 safety_stock 直接值）
+    # Safety Stock = (Max Daily Usage × Max Lead Time) − (Avg Daily Usage × Avg Lead Time)，单位同 unit
+    max_daily_usage = db.Column(db.Float, default=None)       # 最大日用量（单位/天）
+    avg_daily_usage = db.Column(db.Float, default=None)       # 平均日用量（单位/天）
+    max_lead_time_days = db.Column(db.Integer, default=None)  # 最大提前期（天）
+    avg_lead_time_days = db.Column(db.Integer, default=None)  # 平均提前期（天）
+
+    def calculated_safety_stock(self):
+        """计算安全库存。公式：(最大日用量×最大提前期) - (平均日用量×平均提前期)，低于0视为0"""
+        if None in (self.max_daily_usage, self.avg_daily_usage,
+                    self.max_lead_time_days, self.avg_lead_time_days):
+            return None
+        v = (self.max_daily_usage * self.max_lead_time_days) - \
+            (self.avg_daily_usage * self.avg_lead_time_days)
+        return max(0.0, v)
+
+    def effective_safety_stock(self):
+        """取得生效的安全库存：优先使用公式计算值，否则使用手动输入值"""
+        calc = self.calculated_safety_stock()
+        if calc is not None:
+            return calc
+        return self.safety_stock
+
     def __repr__(self):
         return f'<RawItem {self.item_code}: {self.name}>'
 

@@ -95,8 +95,18 @@ def item_new():
             flash(f'物料编码「{item_code}」已存在', 'error')
             return redirect(url_for('raw_material.item_new'))
 
+        # 安全库存计算参数
+        max_du = (request.form.get('max_daily_usage') or '').strip()
+        avg_du = (request.form.get('avg_daily_usage') or '').strip()
+        max_lt = (request.form.get('max_lead_time_days') or '').strip()
+        avg_lt = (request.form.get('avg_lead_time_days') or '').strip()
+
         item = RawItem(item_code=item_code, name=name, spec=spec, unit=unit,
-                       safety_stock=safety_stock)
+                       safety_stock=safety_stock,
+                       max_daily_usage=float(max_du) if max_du else None,
+                       avg_daily_usage=float(avg_du) if avg_du else None,
+                       max_lead_time_days=int(max_lt) if max_lt else None,
+                       avg_lead_time_days=int(avg_lt) if avg_lt else None)
         db.session.add(item)
         db.session.flush()
         # 同时创建库存记录
@@ -119,6 +129,15 @@ def item_edit(item_id):
         item.is_active = request.form.get('is_active') == 'on'
         safety_stock_str = (request.form.get('safety_stock') or '').strip()
         item.safety_stock = float(safety_stock_str) if safety_stock_str else None
+        # 安全库存计算参数
+        max_du = (request.form.get('max_daily_usage') or '').strip()
+        avg_du = (request.form.get('avg_daily_usage') or '').strip()
+        max_lt = (request.form.get('max_lead_time_days') or '').strip()
+        avg_lt = (request.form.get('avg_lead_time_days') or '').strip()
+        item.max_daily_usage = float(max_du) if max_du else None
+        item.avg_daily_usage = float(avg_du) if avg_du else None
+        item.max_lead_time_days = int(max_lt) if max_lt else None
+        item.avg_lead_time_days = int(avg_lt) if avg_lt else None
         db.session.commit()
         flash('原材料已更新', 'success')
         return redirect(url_for('raw_material.items_list'))

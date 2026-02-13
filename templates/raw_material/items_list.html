@@ -52,14 +52,22 @@
             {% for item in items.items %}
             {% set inv = item.inventory %}
             {% set qty = inv.quantity if inv else 0 %}
-            {% set low_stock = (item.safety_stock is not none and qty < item.safety_stock) %}
+            {% set eff_safety = item.effective_safety_stock() %}
+            {% set low_stock = (eff_safety is not none and qty < eff_safety) %}
             <tr{% if low_stock %} style="background-color: #fef5f5;"{% endif %}>
                 <td>{{ item.item_code }}</td>
                 <td>{{ item.name }}</td>
                 <td>{{ item.spec or '-' }}</td>
                 <td>{{ item.unit }}</td>
                 <td>{{ qty }} {{ item.unit }}</td>
-                <td>{% if item.safety_stock is not none %}{{ item.safety_stock }} {{ item.unit }}{% else %}-{% endif %}</td>
+                <td>
+                    {% if eff_safety is not none %}
+                        {{ eff_safety|round(1) }} {{ item.unit }}
+                        {% if item.calculated_safety_stock() is not none %}
+                            <small style="color: #888;">(公式)</small>
+                        {% endif %}
+                    {% else %}-{% endif %}
+                </td>
                 <td>{% if low_stock %}<span style="color: #c0392b; font-weight: 600;">低于安全库存</span>{% else %}-{% endif %}</td>
                 <td>
                     {% if item.is_active %}

@@ -14,6 +14,10 @@ RAW_COLUMN_MAPPING = {
     'spec': ['Spec', '规格', 'spec', 'Specification', '規格'],
     'unit': ['Unit', '单位', '计量单位', 'unit', '單位', '計量單位'],
     'safety_stock': ['Safety Stock', '安全库存', 'safety_stock', '安全庫存'],
+    'max_daily_usage': ['Max Daily Usage', '最大日用量', 'max_daily_usage'],
+    'avg_daily_usage': ['Avg Daily Usage', '平均日用量', 'avg_daily_usage'],
+    'max_lead_time_days': ['Max Lead Time Days', '最大提前期', 'max_lead_time_days'],
+    'avg_lead_time_days': ['Avg Lead Time Days', '平均提前期', 'avg_lead_time_days'],
 }
 
 
@@ -143,6 +147,28 @@ def import_raw_items_from_excel(file_path):
             except (ValueError, TypeError):
                 safety_stock = None
 
+        # 安全库存计算参数
+        def _parse_float(val):
+            if val is None:
+                return None
+            try:
+                return float(val)
+            except (ValueError, TypeError):
+                return None
+
+        def _parse_int(val):
+            if val is None:
+                return None
+            try:
+                return int(float(val))
+            except (ValueError, TypeError):
+                return None
+
+        max_daily_usage = _parse_float(row_data.get('max_daily_usage'))
+        avg_daily_usage = _parse_float(row_data.get('avg_daily_usage'))
+        max_lead_time_days = _parse_int(row_data.get('max_lead_time_days'))
+        avg_lead_time_days = _parse_int(row_data.get('avg_lead_time_days'))
+
         existing = RawItem.query.filter_by(item_code=item_code).first()
         if existing:
             if name:
@@ -153,6 +179,14 @@ def import_raw_items_from_excel(file_path):
                 existing.unit = unit
             if safety_stock is not None:
                 existing.safety_stock = safety_stock
+            if max_daily_usage is not None:
+                existing.max_daily_usage = max_daily_usage
+            if avg_daily_usage is not None:
+                existing.avg_daily_usage = avg_daily_usage
+            if max_lead_time_days is not None:
+                existing.max_lead_time_days = max_lead_time_days
+            if avg_lead_time_days is not None:
+                existing.avg_lead_time_days = avg_lead_time_days
             existing.updated_at = datetime.utcnow()
             items_updated += 1
         else:
@@ -164,6 +198,10 @@ def import_raw_items_from_excel(file_path):
                 spec=spec,
                 unit=unit,
                 safety_stock=safety_stock,
+                max_daily_usage=max_daily_usage,
+                avg_daily_usage=avg_daily_usage,
+                max_lead_time_days=max_lead_time_days,
+                avg_lead_time_days=avg_lead_time_days,
             )
             db.session.add(new_item)
             db.session.flush()
