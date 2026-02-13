@@ -153,6 +153,127 @@ def upgrade_sqlite_v4(db_path):
         conn.close()
 
 
+# v5: 原材料模組 7 張新表
+def upgrade_sqlite_v5(db_path):
+    conn = sqlite3.connect(db_path)
+    try:
+        # raw_items
+        if conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='raw_items'").fetchone() is None:
+            conn.execute("""
+                CREATE TABLE raw_items (
+                    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                    item_code VARCHAR(100) NOT NULL UNIQUE,
+                    name VARCHAR(200) NOT NULL,
+                    spec VARCHAR(200),
+                    unit VARCHAR(20) DEFAULT 'kg',
+                    safety_stock REAL,
+                    is_active BOOLEAN DEFAULT 1,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            conn.execute("CREATE INDEX IF NOT EXISTS ix_raw_items_item_code ON raw_items (item_code)")
+
+        # raw_item_inventory
+        if conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='raw_item_inventory'").fetchone() is None:
+            conn.execute("""
+                CREATE TABLE raw_item_inventory (
+                    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                    item_id INTEGER NOT NULL UNIQUE,
+                    quantity REAL DEFAULT 0,
+                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY(item_id) REFERENCES raw_items (id)
+                )
+            """)
+
+        # raw_in_out_docs
+        if conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='raw_in_out_docs'").fetchone() is None:
+            conn.execute("""
+                CREATE TABLE raw_in_out_docs (
+                    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                    doc_no VARCHAR(120) NOT NULL UNIQUE,
+                    doc_type VARCHAR(10) NOT NULL,
+                    doc_date DATE NOT NULL,
+                    notes TEXT,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    created_by_id INTEGER,
+                    FOREIGN KEY(created_by_id) REFERENCES users (id)
+                )
+            """)
+            conn.execute("CREATE INDEX IF NOT EXISTS ix_raw_in_out_docs_doc_no ON raw_in_out_docs (doc_no)")
+            conn.execute("CREATE INDEX IF NOT EXISTS ix_raw_in_out_docs_created_at ON raw_in_out_docs (created_at)")
+
+        # raw_in_out_lines
+        if conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='raw_in_out_lines'").fetchone() is None:
+            conn.execute("""
+                CREATE TABLE raw_in_out_lines (
+                    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                    doc_id INTEGER NOT NULL,
+                    item_id INTEGER NOT NULL,
+                    quantity REAL DEFAULT 0,
+                    notes TEXT,
+                    FOREIGN KEY(doc_id) REFERENCES raw_in_out_docs (id),
+                    FOREIGN KEY(item_id) REFERENCES raw_items (id)
+                )
+            """)
+
+        # raw_stock_movements
+        if conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='raw_stock_movements'").fetchone() is None:
+            conn.execute("""
+                CREATE TABLE raw_stock_movements (
+                    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                    item_id INTEGER NOT NULL,
+                    movement_type VARCHAR(20) NOT NULL,
+                    quantity REAL DEFAULT 0,
+                    notes TEXT,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    user_id INTEGER,
+                    in_out_doc_id INTEGER,
+                    FOREIGN KEY(item_id) REFERENCES raw_items (id),
+                    FOREIGN KEY(user_id) REFERENCES users (id),
+                    FOREIGN KEY(in_out_doc_id) REFERENCES raw_in_out_docs (id)
+                )
+            """)
+            conn.execute("CREATE INDEX IF NOT EXISTS ix_raw_stock_movements_created_at ON raw_stock_movements (created_at)")
+
+        # raw_stocktake_plans
+        if conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='raw_stocktake_plans'").fetchone() is None:
+            conn.execute("""
+                CREATE TABLE raw_stocktake_plans (
+                    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                    name VARCHAR(200) NOT NULL,
+                    scope_text TEXT,
+                    base_date DATE,
+                    status VARCHAR(20) DEFAULT 'draft',
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    created_by_id INTEGER,
+                    FOREIGN KEY(created_by_id) REFERENCES users (id)
+                )
+            """)
+
+        # raw_stocktake_lines
+        if conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='raw_stocktake_lines'").fetchone() is None:
+            conn.execute("""
+                CREATE TABLE raw_stocktake_lines (
+                    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                    plan_id INTEGER NOT NULL,
+                    item_id INTEGER NOT NULL,
+                    book_qty REAL DEFAULT 0,
+                    counted_qty REAL,
+                    notes TEXT,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY(plan_id) REFERENCES raw_stocktake_plans (id),
+                    FOREIGN KEY(item_id) REFERENCES raw_items (id)
+                )
+            """)
+
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def run_upgrade(engine):
     """根据数据库类型执行升级（目前仅处理 SQLite）"""
     url = str(engine.url)
@@ -164,3 +285,4 @@ def run_upgrade(engine):
     upgrade_sqlite_file(db_path)
     upgrade_sqlite_v3(db_path)
     upgrade_sqlite_v4(db_path)
+    upgrade_sqlite_v5(db_path)

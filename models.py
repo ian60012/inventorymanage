@@ -277,15 +277,160 @@ class StocktakeLine(db.Model):
 
 class AuditLog(db.Model):
     __tablename__ = 'audit_logs'
-    
+
     id = db.Column(db.Integer, primary_key=True)
     action = db.Column(db.String(100), nullable=False)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'))
     details = db.Column(db.Text)  # JSON string or text
     created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
-    
+
     user = db.relationship('User', backref='audit_logs')
-    
+
     def __repr__(self):
         return f'<AuditLog {self.action} at {self.created_at}>'
+
+
+# ─────────────────────────────────────────────────────────────
+#  原材料（Raw Material）模組
+# ─────────────────────────────────────────────────────────────
+
+class RawItem(db.Model):
+    """原材料品項主表"""
+    __tablename__ = 'raw_items'
+
+    id = db.Column(db.Integer, primary_key=True)
+    item_code = db.Column(db.String(100), unique=True, nullable=False, index=True)
+    name = db.Column(db.String(200), nullable=False)
+    spec = db.Column(db.String(200))          # 规格，如"25kg/袋"
+    unit = db.Column(db.String(20), default='kg')  # 计量单位：kg, L, pcs, 袋, 桶 ...
+    safety_stock = db.Column(db.Float, default=None)  # 安全库存（直接数值，单位同 unit）
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    def __repr__(self):
+        return f'<RawItem {self.item_code}: {self.name}>'
+
+
+class RawItemInventory(db.Model):
+    """原材料当前账面库存（单一数量，无库区）"""
+    __tablename__ = 'raw_item_inventory'
+
+    id = db.Column(db.Integer, primary_key=True)
+    item_id = db.Column(db.Integer, db.ForeignKey('raw_items.id'), nullable=False, unique=True)
+    quantity = db.Column(db.Float, default=0)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    item = db.relationship('RawItem', backref=db.backref('inventory', uselist=False))
+
+    def __repr__(self):
+        return f'<RawItemInventory item_id={self.item_id} qty={self.quantity}>'
+
+
+class RawInOutDoc(db.Model):
+    """原材料出入库单"""
+    __tablename__ = 'raw_in_out_docs'
+
+    id = db.Column(db.Integer, primary_key=True)
+    doc_no = db.Column(db.String(120), unique=True, nullable=False, index=True)
+    # 入库：doc_no = 使用者输入的 Invoice Number
+    # 出库：doc_no = 自动生成 RM-YYYYMMDD-001
+    doc_type = db.Column(db.String(10), nullable=False)  # 'in' | 'out'
+    doc_date = db.Column(db.Date, nullable=False)
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+
+    created_by = db.relationship('User', backref='raw_in_out_docs')
+    lines = db.relationship('RawInOutLine', backref='doc', lazy=True,
+                            cascade='all, delete-orphan', order_by='RawInOutLine.id')
+
+    def __repr__(self):
+        return f'<RawInOutDoc {self.doc_no} {self.doc_type}>'
+
+
+class RawInOutLine(db.Model):
+    """原材料出入库单明细行"""
+    __tablename__ = 'raw_in_out_lines'
+
+    id = db.Column(db.Integer, primary_key=True)
+    doc_id = db.Column(db.Integer, db.ForeignKey('raw_in_out_docs.id'), nullable=False)
+    item_id = db.Column(db.Integer, db.ForeignKey('raw_items.id'), nullable=False)
+    quantity = db.Column(db.Float, default=0)
+    notes = db.Column(db.Text)
+
+    item = db.relationship('RawItem', backref='in_out_lines')
+
+    def __repr__(self):
+        return f'<RawInOutLine doc_id={self.doc_id} item_id={self.item_id}>'
+
+
+class RawStockMovement(db.Model):
+    """原材料异动记录"""
+    __tablename__ = 'raw_stock_movements'
+
+    id = db.Column(db.Integer, primary_key=True)
+    item_id = db.Column(db.Integer, db.ForeignKey('raw_items.id'), nullable=False)
+    movement_type = db.Column(db.String(20), nullable=False)  # 'in', 'out', 'adjustment'
+    quantity = db.Column(db.Float, default=0)
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    in_out_doc_id = db.Column(db.Integer, db.ForeignKey('raw_in_out_docs.id'))
+
+    item = db.relationship('RawItem', backref='stock_movements')
+    user = db.relationship('User', backref='raw_stock_movements')
+
+    def __repr__(self):
+        return f'<RawStockMovement {self.movement_type} item_id={self.item_id}>'
+
+
+class RawStocktakePlan(db.Model):
+    """原材料盘点计划"""
+    __tablename__ = 'raw_stocktake_plans'
+
+    VALID_TRANSITIONS = {
+        'draft': ['counting'],
+        'counting': ['reviewing', 'draft'],
+        'reviewing': ['completed', 'counting'],
+        'completed': ['applied'],
+        'applied': [],
+    }
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(200), nullable=False)
+    scope_text = db.Column(db.Text)
+    base_date = db.Column(db.Date)
+    status = db.Column(db.String(20), default='draft')
+
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+
+    lines = db.relationship('RawStocktakeLine', backref='plan', lazy=True,
+                            cascade='all, delete-orphan')
+
+    def __repr__(self):
+        return f'<RawStocktakePlan {self.name}>'
+
+
+class RawStocktakeLine(db.Model):
+    """原材料盘点明细行"""
+    __tablename__ = 'raw_stocktake_lines'
+
+    id = db.Column(db.Integer, primary_key=True)
+    plan_id = db.Column(db.Integer, db.ForeignKey('raw_stocktake_plans.id'), nullable=False)
+    item_id = db.Column(db.Integer, db.ForeignKey('raw_items.id'), nullable=False)
+
+    book_qty = db.Column(db.Float, default=0)
+    counted_qty = db.Column(db.Float)
+
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    item = db.relationship('RawItem', backref='stocktake_lines')
+
+    def __repr__(self):
+        return f'<RawStocktakeLine plan={self.plan_id} item={self.item_id}>'
 

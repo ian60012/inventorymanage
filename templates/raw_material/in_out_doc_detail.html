@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}原材料单据 {{ doc.doc_no }} - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h1>{% if doc.doc_type == 'in' %}原材料入库单{% else %}原材料出库单{% endif %} {{ doc.doc_no }}</h1>
+        <a href="{{ url_for('raw_material.in_out_docs_list') }}" class="btn">返回列表</a>
+    </div>
+    <p style="margin-top: 1rem; color: #666;">
+        日期：{{ doc.doc_date.strftime('%Y-%m-%d') if doc.doc_date else '-' }} &nbsp;
+        建立人：{{ doc.created_by.username if doc.created_by else '-' }} &nbsp;
+        建立时间：{{ doc.created_at|melbourne_time if doc.created_at else '-' }}
+        {% if doc.notes %} &nbsp; 备注：{{ doc.notes }}{% endif %}
+    </p>
+</div>
+
+<div class="card">
+    <h2>明细 (共 {{ doc.lines|length }} 行)</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>物料编码</th>
+                <th>物料名称</th>
+                <th>数量</th>
+                <th>单位</th>
+                <th>备注</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for line in doc.lines %}
+            <tr>
+                <td>{{ line.item.item_code if line.item else '-' }}</td>
+                <td>{{ line.item.name if line.item else '-' }}</td>
+                <td>{{ line.quantity }}</td>
+                <td>{{ line.item.unit if line.item else '-' }}</td>
+                <td>{{ line.notes or '-' }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="5" style="text-align: center; padding: 2rem;">无明细</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

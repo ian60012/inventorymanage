@@ -3,7 +3,7 @@
 """
 from flask import Blueprint, render_template, redirect, url_for
 from flask_login import login_required
-from models import Item, StockMovement, StocktakePlan
+from models import Item, StockMovement, StocktakePlan, RawItem, RawStockMovement
 
 bp = Blueprint('main', __name__)
 
@@ -29,6 +29,24 @@ def _low_stock_items(limit=20):
     return out[:limit]
 
 
+def _raw_low_stock_items(limit=20):
+    """原材料帐面低于安全库存的品项列表"""
+    out = []
+    for item in RawItem.query.filter_by(is_active=True).all():
+        if item.safety_stock is None:
+            continue
+        inv = item.inventory
+        qty = inv.quantity if inv else 0
+        if qty < item.safety_stock:
+            out.append({
+                'item': item,
+                'quantity': qty,
+                'safety_stock': item.safety_stock,
+            })
+    out.sort(key=lambda x: x['safety_stock'] - x['quantity'], reverse=True)
+    return out[:limit]
+
+
 @bp.route('/')
 def index():
     return redirect(url_for('main.dashboard'))
@@ -37,12 +55,15 @@ def index():
 @login_required
 def dashboard():
     low_stock = _low_stock_items(limit=15)
+    raw_low_stock = _raw_low_stock_items(limit=15)
     recent_movements = StockMovement.query.order_by(StockMovement.created_at.desc()).limit(10).all()
+    recent_raw_movements = RawStockMovement.query.order_by(RawStockMovement.created_at.desc()).limit(10).all()
     recent_stocktakes = StocktakePlan.query.order_by(StocktakePlan.created_at.desc()).limit(5).all()
     return render_template(
         'main/dashboard.html',
         low_stock_items=low_stock,
+        raw_low_stock_items=raw_low_stock,
         recent_movements=recent_movements,
+        recent_raw_movements=recent_raw_movements,
         recent_stocktakes=recent_stocktakes,
     )
-

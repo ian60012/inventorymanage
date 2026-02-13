@@ -178,7 +178,11 @@
                 <a href="{{ url_for('admin.locations_list') }}">库区</a>
                 <a href="{{ url_for('admin.inventory_adjust') }}">调整账面</a>
                 <a href="{{ url_for('admin.items_list') }}">产品列表</a>
+                <span style="margin: 0 0.5rem; opacity: 0.5;">|</span>
+                <a href="{{ url_for('raw_material.in_out_docs_list') }}">原材料出入库</a>
+                <a href="{{ url_for('raw_material.items_list') }}">原材料列表</a>
             {% endif %}
+            <a href="{{ url_for('raw_material.stocktakes_list') }}">原材料盘点</a>
             {% if current_user.is_admin() %}
                 <a href="{{ url_for('admin.users_list') }}">用户管理</a>
                 <a href="{{ url_for('admin.create_user') }}">开设账户</a>
