@@ -16,6 +16,11 @@ COLUMN_MAPPING = {
     'pack_info': ['Pack Info', '单位', '箱规', 'pack_info', '单位/箱规'],
     'book_qty_case': ['Book Qty Case', '账面箱数', '账面数量_箱', 'book_qty_case'],
     'book_qty_inner': ['Book Qty Inner', '账面包数', '账面数量_包', 'book_qty_inner'],
+    'max_daily_usage': ['Max Daily Usage', '最大日用量', 'max_daily_usage'],
+    'avg_daily_usage': ['Avg Daily Usage', '平均日用量', 'avg_daily_usage'],
+    'max_lead_time_days': ['Max Lead Time Days', '最大提前期', 'max_lead_time_days'],
+    'avg_lead_time_days': ['Avg Lead Time Days', '平均提前期', 'avg_lead_time_days'],
+    'packs_per_case': ['Packs Per Case', '每箱包数', 'packs_per_case'],
 }
 
 def find_column_index(header_row, possible_names):
@@ -178,8 +183,20 @@ def import_items_from_excel(file_path, create_plan=False):
                 'name': unique_key[1],
                 'spec': unique_key[2],
                 'pack_info': unique_key[3],
+                'max_daily_usage': row.get('max_daily_usage'),
+                'avg_daily_usage': row.get('avg_daily_usage'),
+                'max_lead_time_days': row.get('max_lead_time_days'),
+                'avg_lead_time_days': row.get('avg_lead_time_days'),
+                'packs_per_case': row.get('packs_per_case'),
             }
-        
+        else:
+            # 后出现的行覆盖安全库存参数（如有值）
+            for fld in ('max_daily_usage', 'avg_daily_usage', 'max_lead_time_days',
+                        'avg_lead_time_days', 'packs_per_case'):
+                val = row.get(fld)
+                if val is not None:
+                    unique_items[unique_key][fld] = val
+
         # 收集位置信息
         location_name = row.get('location')
         if location_name:
@@ -189,15 +206,48 @@ def import_items_from_excel(file_path, create_plan=False):
     items_created = 0
     items_updated = 0
     
+    def _parse_float(val):
+        if val is None:
+            return None
+        try:
+            return float(val)
+        except (ValueError, TypeError):
+            return None
+
+    def _parse_int(val):
+        if val is None:
+            return None
+        try:
+            return int(float(val))
+        except (ValueError, TypeError):
+            return None
+
     for unique_key, item_data in unique_items.items():
         item_code = item_data['item_code']
         existing_item = Item.query.filter_by(item_code=item_code).first()
-        
+
+        # 解析安全库存计算参数
+        max_du = _parse_float(item_data.get('max_daily_usage'))
+        avg_du = _parse_float(item_data.get('avg_daily_usage'))
+        max_lt = _parse_int(item_data.get('max_lead_time_days'))
+        avg_lt = _parse_int(item_data.get('avg_lead_time_days'))
+        ppc = _parse_int(item_data.get('packs_per_case'))
+
         if existing_item:
             # 更新现有记录
             existing_item.name = item_data['name']
             existing_item.spec = item_data['spec']
             existing_item.pack_info = item_data['pack_info']
+            if max_du is not None:
+                existing_item.max_daily_usage = max_du
+            if avg_du is not None:
+                existing_item.avg_daily_usage = avg_du
+            if max_lt is not None:
+                existing_item.max_lead_time_days = max_lt
+            if avg_lt is not None:
+                existing_item.avg_lead_time_days = avg_lt
+            if ppc is not None:
+                existing_item.packs_per_case = ppc
             existing_item.updated_at = datetime.utcnow()
             items_updated += 1
         else:
@@ -207,7 +257,12 @@ def import_items_from_excel(file_path, create_plan=False):
                 name=item_data['name'],
                 spec=item_data['spec'],
                 pack_info=item_data['pack_info'],
-                base_unit='pack'
+                base_unit='pack',
+                max_daily_usage=max_du,
+                avg_daily_usage=avg_du,
+                max_lead_time_days=max_lt,
+                avg_lead_time_days=avg_lt,
+                packs_per_case=ppc if ppc is not None else 1,
             )
             db.session.add(new_item)
             db.session.flush()
