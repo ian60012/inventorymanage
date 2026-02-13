@@ -261,9 +261,9 @@ class StocktakeLine(db.Model):
     book_qty_case = db.Column(db.Integer, default=0)
     book_qty_inner = db.Column(db.Integer, default=0)
     
-    # Counted quantities
-    counted_qty_case = db.Column(db.Integer)
-    counted_qty_inner = db.Column(db.Integer)
+    # Counted quantities (default 0 — 盤點單建立時默認所有數字為 0)
+    counted_qty_case = db.Column(db.Integer, default=0)
+    counted_qty_inner = db.Column(db.Integer, default=0)
     
     notes = db.Column(db.Text)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -446,7 +446,7 @@ class RawStocktakeLine(db.Model):
     item_id = db.Column(db.Integer, db.ForeignKey('raw_items.id'), nullable=False)
 
     book_qty = db.Column(db.Float, default=0)
-    counted_qty = db.Column(db.Float)
+    counted_qty = db.Column(db.Float, default=0)
 
     notes = db.Column(db.Text)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)

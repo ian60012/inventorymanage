@@ -896,9 +896,11 @@ def new_stocktake():
                     location_id=location_id,
                     book_qty_case=zi.book_qty_case,
                     book_qty_inner=zi.book_qty_inner,
+                    counted_qty_case=0,
+                    counted_qty_inner=0,
                 )
                 db.session.add(line)
-        
+
         db.session.commit()
         flash('盘点计划已创建', 'success')
         return redirect(url_for('admin.stocktake_detail', plan_id=plan.id))
@@ -1000,15 +1002,6 @@ def apply_stocktake(plan_id):
         flash('只有「已完成」狀態的盤點計畫才能套用庫存', 'error')
         return redirect(url_for('admin.stocktake_detail', plan_id=plan_id))
 
-    # 检查所有行都有盘点数量
-    uncounted = []
-    for line in plan.lines:
-        if line.counted_qty_case is None or line.counted_qty_inner is None:
-            uncounted.append(line.item.item_code if line.item else f'line#{line.id}')
-    if uncounted:
-        flash(f'以下品項尚未填寫盤點數量，無法套用：{", ".join(uncounted[:10])}', 'error')
-        return redirect(url_for('admin.stocktake_detail', plan_id=plan_id))
-
     # 套用：对每行设定库区库存为实盘数，记录 movement
     adjustments = []
     for line in plan.lines:
@@ -1103,6 +1096,8 @@ def add_stocktake_lines(plan_id):
                     location_id=plan_location_id,
                     book_qty_case=zi.book_qty_case,
                     book_qty_inner=zi.book_qty_inner,
+                    counted_qty_case=0,
+                    counted_qty_inner=0,
                 )
                 db.session.add(line)
                 added_count += 1
