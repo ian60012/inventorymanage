@@ -12,6 +12,7 @@ from models import (
 from datetime import datetime, date
 from pathlib import Path
 import os
+import json
 from utils.raw_material_importer import import_raw_items_from_excel
 from utils.raw_template_generator import generate_raw_import_template, RAW_TEMPLATE_DOWNLOAD_FILENAME
 from utils.raw_material_helpers import (
@@ -447,7 +448,27 @@ def stocktake_detail(plan_id):
     plan = RawStocktakePlan.query.get_or_404(plan_id)
     lines = RawStocktakeLine.query.filter_by(plan_id=plan_id) \
         .join(RawItem).order_by(RawItem.item_code).all()
-    return render_template('raw_material/stocktake_detail.html', plan=plan, lines=lines)
+
+    # 查詢套用紀錄
+    apply_record = None
+    if plan.status == 'applied':
+        audit_logs = AuditLog.query.filter_by(action='raw_stocktake_apply') \
+            .order_by(AuditLog.created_at.desc()).limit(50).all()
+        for log in audit_logs:
+            try:
+                data = json.loads(log.details)
+                if data.get('plan_id') == plan.id:
+                    apply_record = {
+                        'applied_at': log.created_at,
+                        'applied_by': log.user.username if log.user else '-',
+                        'applied_count': data.get('applied_count', 0),
+                        'adjustments': data.get('adjustments', []),
+                    }
+                    break
+            except (json.JSONDecodeError, TypeError, AttributeError):
+                continue
+
+    return render_template('raw_material/stocktake_detail.html', plan=plan, lines=lines, apply_record=apply_record)
 
 
 @bp.route('/stocktakes/<int:plan_id>/update_count', methods=['POST'])
@@ -498,7 +519,7 @@ def apply_stocktake(plan_id):
         flash(f'以下品项尚未填写盘点数量：{", ".join(uncounted[:10])}', 'error')
         return redirect(url_for('raw_material.stocktake_detail', plan_id=plan_id))
 
-    applied_count = 0
+    adjustments = []
     for line in plan.lines:
         inv = get_or_create_raw_inventory(line.item_id)
         old_qty = inv.quantity
@@ -519,20 +540,82 @@ def apply_stocktake(plan_id):
             user_id=current_user.id,
         )
         db.session.add(rec)
-        applied_count += 1
+        adjustments.append({
+            'item_code': item.item_code if item else '',
+            'item_name': item.name if item else '',
+            'unit': item.unit if item else '',
+            'before_qty': old_qty,
+            'after_qty': line.counted_qty,
+            'delta': delta,
+        })
 
+    applied_count = len(adjustments)
     plan.status = 'applied'
     plan.updated_at = datetime.utcnow()
 
+    audit_details = json.dumps({
+        'plan_id': plan.id,
+        'plan_name': plan.name,
+        'applied_count': applied_count,
+        'adjustments': adjustments,
+    }, ensure_ascii=False)
     audit = AuditLog(
         action='raw_stocktake_apply',
         user_id=current_user.id,
-        details=f'原材料盘点套用：计划#{plan.id} "{plan.name}"，调整 {applied_count} 个品项',
+        details=audit_details,
     )
     db.session.add(audit)
     db.session.commit()
     flash(f'盘点结果已套用库存，共调整 {applied_count} 个品项', 'success')
     return redirect(url_for('raw_material.stocktake_detail', plan_id=plan_id))
+
+
+@bp.route('/stocktakes/<int:plan_id>/export_apply_report')
+@login_required
+def export_stocktake_apply_report(plan_id):
+    """匯出原材料盤點套用報告為 Excel"""
+    from utils.stocktake_apply_exporter import export_raw_apply_report_to_excel
+
+    plan = RawStocktakePlan.query.get_or_404(plan_id)
+    if plan.status != 'applied':
+        flash('只有已套用的盤點計畫才能匯出套用報告', 'error')
+        return redirect(url_for('raw_material.stocktake_detail', plan_id=plan_id))
+
+    apply_record = None
+    audit_logs = AuditLog.query.filter_by(action='raw_stocktake_apply') \
+        .order_by(AuditLog.created_at.desc()).limit(50).all()
+    for log in audit_logs:
+        try:
+            data = json.loads(log.details)
+            if data.get('plan_id') == plan.id:
+                apply_record = {
+                    'applied_at': log.created_at,
+                    'applied_by': log.user.username if log.user else '-',
+                    'applied_count': data.get('applied_count', 0),
+                    'adjustments': data.get('adjustments', []),
+                }
+                break
+        except (json.JSONDecodeError, TypeError, AttributeError):
+            continue
+
+    if not apply_record:
+        flash('找不到此計畫的套用紀錄（可能為舊資料）', 'error')
+        return redirect(url_for('raw_material.stocktake_detail', plan_id=plan_id))
+
+    try:
+        excel_file = export_raw_apply_report_to_excel(plan, apply_record)
+        safe_name = "".join(c for c in plan.name if c.isalnum() or c in (' ', '-', '_', '(', ')')).strip()
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        filename = f"原材料盤點套用報告_{safe_name}_{timestamp}.xlsx"
+        return send_file(
+            excel_file,
+            mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            as_attachment=True,
+            download_name=filename
+        )
+    except Exception as e:
+        flash(f'匯出失敗: {str(e)}', 'error')
+        return redirect(url_for('raw_material.stocktake_detail', plan_id=plan_id))
 
 
 @bp.route('/stocktakes/<int:plan_id>/add_lines', methods=['GET', 'POST'])
