@@ -99,7 +99,11 @@ def parse_raw_excel(file_path):
             else:
                 row_dict[field] = None
 
-        if row_dict.get('item_code'):
+        item_code_val = row_dict.get('item_code')
+        if item_code_val:
+            # 跳過說明行（item_code 超過 50 字元視為說明文字）
+            if isinstance(item_code_val, str) and len(item_code_val) > 50:
+                continue
             detail_rows.append(row_dict)
 
     return detail_rows
