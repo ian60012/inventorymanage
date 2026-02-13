@@ -144,4 +144,52 @@
         {% endif %}
     </form>
 </div>
+
+{% if apply_record %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h2>套用紀錄</h2>
+        <a href="{{ url_for('raw_material.export_stocktake_apply_report', plan_id=plan.id) }}" class="btn btn-success">匯出套用報告</a>
+    </div>
+
+    <div style="margin-top: 1rem; padding: 1rem; background-color: #f8f9fa; border-radius: 4px;">
+        <p><strong>套用時間：</strong>{{ apply_record.applied_at | melbourne_time }}</p>
+        <p><strong>操作人：</strong>{{ apply_record.applied_by }}</p>
+        <p><strong>調整品項數：</strong>{{ apply_record.applied_count }}</p>
+    </div>
+
+    {% if apply_record.adjustments %}
+    <div style="overflow-x: auto; margin-top: 1rem;">
+        <table>
+            <thead>
+                <tr>
+                    <th>物料編碼</th>
+                    <th>名稱</th>
+                    <th>單位</th>
+                    <th>套用前數量</th>
+                    <th>套用後數量</th>
+                    <th>差異</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for adj in apply_record.adjustments %}
+                <tr>
+                    <td>{{ adj.item_code }}</td>
+                    <td>{{ adj.item_name }}</td>
+                    <td>{{ adj.unit }}</td>
+                    <td>{{ adj.before_qty }}</td>
+                    <td>{{ adj.after_qty }}</td>
+                    <td style="color: {% if adj.delta < 0 %}#e74c3c{% elif adj.delta > 0 %}#27ae60{% else %}inherit{% endif %};">
+                        {{ '%+.2f'|format(adj.delta) }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p style="margin-top: 1rem; color: #666;">所有品項帳面與實盤一致，無差異調整。</p>
+    {% endif %}
+</div>
+{% endif %}
 {% endblock %}

@@ -23,6 +23,7 @@ from utils.inventory_helpers import (
 )
 from pathlib import Path
 import os
+import json
 from io import BytesIO
 
 bp = Blueprint('admin', __name__)
@@ -916,13 +917,32 @@ def new_stocktake():
 @login_required
 def stocktake_detail(plan_id):
     """盘点详情页面（所有登录用户可查看、录入实盘）"""
-    
+
     plan = StocktakePlan.query.get_or_404(plan_id)
     lines = StocktakeLine.query.filter_by(plan_id=plan_id)\
         .join(Item).join(Location)\
         .order_by(Location.name, Item.item_code).all()
-    
-    return render_template('admin/stocktake_detail.html', plan=plan, lines=lines)
+
+    # 查詢套用紀錄
+    apply_record = None
+    if plan.status == 'applied':
+        audit_logs = AuditLog.query.filter_by(action='stocktake_apply') \
+            .order_by(AuditLog.created_at.desc()).limit(50).all()
+        for log in audit_logs:
+            try:
+                data = json.loads(log.details)
+                if data.get('plan_id') == plan.id:
+                    apply_record = {
+                        'applied_at': log.created_at,
+                        'applied_by': log.user.username if log.user else '-',
+                        'applied_count': data.get('applied_count', 0),
+                        'adjustments': data.get('adjustments', []),
+                    }
+                    break
+            except (json.JSONDecodeError, TypeError, AttributeError):
+                continue
+
+    return render_template('admin/stocktake_detail.html', plan=plan, lines=lines, apply_record=apply_record)
 
 @bp.route('/stocktakes/<int:plan_id>/update_count', methods=['POST'])
 @login_required
@@ -990,7 +1010,7 @@ def apply_stocktake(plan_id):
         return redirect(url_for('admin.stocktake_detail', plan_id=plan_id))
 
     # 套用：对每行设定库区库存为实盘数，记录 movement
-    applied_count = 0
+    adjustments = []
     for line in plan.lines:
         zi = get_or_create_zone_inventory(line.item_id, line.location_id)
         old_case = zi.book_qty_case
@@ -1019,15 +1039,29 @@ def apply_stocktake(plan_id):
         )
         db.session.add(rec)
         sync_item_inventory_from_zones(line.item_id)
-        applied_count += 1
+        adjustments.append({
+            'item_code': line.item.item_code if line.item else '',
+            'item_name': line.item.name if line.item else '',
+            'location': line.location.name if line.location else '',
+            'before': {'case': old_case, 'inner': old_inner},
+            'after': {'case': line.counted_qty_case, 'inner': line.counted_qty_inner},
+            'delta': {'case': delta_case, 'inner': delta_inner},
+        })
 
+    applied_count = len(adjustments)
     plan.status = 'applied'
     plan.updated_at = datetime.utcnow()
 
+    audit_details = json.dumps({
+        'plan_id': plan.id,
+        'plan_name': plan.name,
+        'applied_count': applied_count,
+        'adjustments': adjustments,
+    }, ensure_ascii=False)
     audit = AuditLog(
         action='stocktake_apply',
         user_id=current_user.id,
-        details=f'盤點套用：計畫#{plan.id} "{plan.name}"，調整 {applied_count} 個品項',
+        details=audit_details,
     )
     db.session.add(audit)
 
@@ -1126,6 +1160,56 @@ def export_stocktake(plan_id):
         flash(f'导出失败: {str(e)}', 'error')
         current_app.logger.error(f"导出盘点计划失败: {str(e)}")
         return redirect(url_for('admin.stocktake_detail', plan_id=plan_id))
+
+@bp.route('/stocktakes/<int:plan_id>/export_apply_report')
+@login_required
+def export_stocktake_apply_report(plan_id):
+    """匯出盤點套用報告為 Excel"""
+    from utils.stocktake_apply_exporter import export_apply_report_to_excel
+
+    plan = StocktakePlan.query.get_or_404(plan_id)
+    if plan.status != 'applied':
+        flash('只有已套用的盤點計畫才能匯出套用報告', 'error')
+        return redirect(url_for('admin.stocktake_detail', plan_id=plan_id))
+
+    # 查詢套用紀錄
+    apply_record = None
+    audit_logs = AuditLog.query.filter_by(action='stocktake_apply') \
+        .order_by(AuditLog.created_at.desc()).limit(50).all()
+    for log in audit_logs:
+        try:
+            data = json.loads(log.details)
+            if data.get('plan_id') == plan.id:
+                apply_record = {
+                    'applied_at': log.created_at,
+                    'applied_by': log.user.username if log.user else '-',
+                    'applied_count': data.get('applied_count', 0),
+                    'adjustments': data.get('adjustments', []),
+                }
+                break
+        except (json.JSONDecodeError, TypeError, AttributeError):
+            continue
+
+    if not apply_record:
+        flash('找不到此計畫的套用紀錄（可能為舊資料）', 'error')
+        return redirect(url_for('admin.stocktake_detail', plan_id=plan_id))
+
+    try:
+        excel_file = export_apply_report_to_excel(plan, apply_record)
+        safe_name = "".join(c for c in plan.name if c.isalnum() or c in (' ', '-', '_', '(', ')')).strip()
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        filename = f"盤點套用報告_{safe_name}_{timestamp}.xlsx"
+        return send_file(
+            excel_file,
+            mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            as_attachment=True,
+            download_name=filename
+        )
+    except Exception as e:
+        flash(f'匯出失敗: {str(e)}', 'error')
+        current_app.logger.error(f"匯出盤點套用報告失敗: {str(e)}")
+        return redirect(url_for('admin.stocktake_detail', plan_id=plan_id))
+
 
 @bp.route('/stocktakes/<int:plan_id>/delete', methods=['POST'])
 @admin_required
