@@ -223,8 +223,16 @@ class StocktakePlan(db.Model):
     scope_text = db.Column(db.Text)
     locations_text = db.Column(db.Text)
     base_date = db.Column(db.Date)
-    status = db.Column(db.String(20), default='draft')  # 'draft', 'counting', 'reviewing', 'completed'
+    status = db.Column(db.String(20), default='draft')  # 'draft', 'counting', 'reviewing', 'completed', 'applied'
     location_id = db.Column(db.Integer, db.ForeignKey('locations.id'))  # 盘点库区（按库区盘点）
+
+    VALID_TRANSITIONS = {
+        'draft': ['counting'],
+        'counting': ['reviewing', 'draft'],
+        'reviewing': ['completed', 'counting'],
+        'completed': ['applied'],
+        'applied': [],
+    }
     
     # Checklist booleans
     check_location = db.Column(db.Boolean, default=False)
