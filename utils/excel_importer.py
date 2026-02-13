@@ -357,7 +357,9 @@ def create_initial_plan_from_excel(file_path, header_info, detail_rows):
             item_id=item.id,
             location_id=location.id,
             book_qty_case=int(row.get('book_qty_case', 0)) if row.get('book_qty_case') else 0,
-            book_qty_inner=int(row.get('book_qty_inner', 0)) if row.get('book_qty_inner') else 0
+            book_qty_inner=int(row.get('book_qty_inner', 0)) if row.get('book_qty_inner') else 0,
+            counted_qty_case=0,
+            counted_qty_inner=0,
         )
         db.session.add(line)
         lines_created += 1

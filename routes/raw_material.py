@@ -426,6 +426,7 @@ def new_stocktake():
                 plan_id=plan.id,
                 item_id=item.id,
                 book_qty=inv.quantity,
+                counted_qty=0,
             )
             db.session.add(line)
 
@@ -511,12 +512,6 @@ def apply_stocktake(plan_id):
     plan = RawStocktakePlan.query.get_or_404(plan_id)
     if plan.status != 'completed':
         flash('只有「已完成」状态的盘点计划才能套用库存', 'error')
-        return redirect(url_for('raw_material.stocktake_detail', plan_id=plan_id))
-
-    uncounted = [line.item.item_code for line in plan.lines
-                 if line.counted_qty is None]
-    if uncounted:
-        flash(f'以下品项尚未填写盘点数量：{", ".join(uncounted[:10])}', 'error')
         return redirect(url_for('raw_material.stocktake_detail', plan_id=plan_id))
 
     adjustments = []
@@ -642,6 +637,7 @@ def add_stocktake_lines(plan_id):
                     plan_id=plan.id,
                     item_id=item.id,
                     book_qty=inv.quantity,
+                    counted_qty=0,
                 )
                 db.session.add(line)
                 added_count += 1

@@ -125,11 +125,11 @@ def export_stocktake_to_excel(plan, lines):
     # 3. 写入数据行
     for line in lines:
         # 计算差异
-        counted_case = line.counted_qty_case if line.counted_qty_case is not None else 0
-        counted_inner = line.counted_qty_inner if line.counted_qty_inner is not None else 0
+        counted_case = line.counted_qty_case or 0
+        counted_inner = line.counted_qty_inner or 0
         diff_case = counted_case - line.book_qty_case
         diff_inner = counted_inner - line.book_qty_inner
-        
+
         row_data = [
             line.location.name,
             line.item.item_code,
@@ -138,8 +138,8 @@ def export_stocktake_to_excel(plan, lines):
             line.item.pack_info or '-',
             line.book_qty_case,
             line.book_qty_inner,
-            counted_case if line.counted_qty_case is not None else '-',
-            counted_inner if line.counted_qty_inner is not None else '-',
+            counted_case,
+            counted_inner,
             diff_case,
             diff_inner,
             line.notes or '-'
@@ -182,7 +182,7 @@ def export_stocktake_to_excel(plan, lines):
     current_row += 1
     
     # 统计已盘点行数
-    counted_lines = sum(1 for line in lines if line.counted_qty_case is not None or line.counted_qty_inner is not None)
+    counted_lines = len(lines)  # 所有行預設已有盤點數（預設為 0）
     total_lines = len(lines)
     
     stats = [

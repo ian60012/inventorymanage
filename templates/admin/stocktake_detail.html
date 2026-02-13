@@ -110,7 +110,7 @@
                         <td>
                             <input type="number"
                                    name="counted_case_{{ line.id }}"
-                                   value="{{ line.counted_qty_case if line.counted_qty_case is not none else '' }}"
+                                   value="{{ line.counted_qty_case|default(0, true) }}"
                                    style="width: 80px; padding: 0.25rem;"
                                    min="0"
                                    {% if plan.status == 'applied' %}readonly{% endif %}>
@@ -118,24 +118,20 @@
                         <td>
                             <input type="number"
                                    name="counted_inner_{{ line.id }}"
-                                   value="{{ line.counted_qty_inner if line.counted_qty_inner is not none else '' }}"
+                                   value="{{ line.counted_qty_inner|default(0, true) }}"
                                    style="width: 80px; padding: 0.25rem;"
                                    min="0"
                                    {% if plan.status == 'applied' %}readonly{% endif %}>
                         </td>
                         <td>
-                            {% if line.counted_qty_case is not none or line.counted_qty_inner is not none %}
-                                {% set diff_case = (line.counted_qty_case or 0) - line.book_qty_case %}
-                                {% set diff_inner = (line.counted_qty_inner or 0) - line.book_qty_inner %}
-                                {% if diff_case != 0 or diff_inner != 0 %}
-                                    <span style="color: {% if diff_case < 0 or diff_inner < 0 %}#e74c3c{% else %}#27ae60{% endif %};">
-                                        箱:{{ diff_case }}, 包:{{ diff_inner }}
-                                    </span>
-                                {% else %}
-                                    <span style="color: #27ae60;">✓</span>
-                                {% endif %}
+                            {% set diff_case = (line.counted_qty_case or 0) - line.book_qty_case %}
+                            {% set diff_inner = (line.counted_qty_inner or 0) - line.book_qty_inner %}
+                            {% if diff_case != 0 or diff_inner != 0 %}
+                                <span style="color: {% if diff_case < 0 or diff_inner < 0 %}#e74c3c{% else %}#27ae60{% endif %};">
+                                    箱:{{ diff_case }}, 包:{{ diff_inner }}
+                                </span>
                             {% else %}
-                                <span style="color: #95a5a6;">-</span>
+                                <span style="color: #27ae60;">✓</span>
                             {% endif %}
                         </td>
                         <td>

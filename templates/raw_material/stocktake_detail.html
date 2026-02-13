@@ -98,23 +98,19 @@
                         <td>
                             <input type="number" step="any"
                                    name="counted_{{ line.id }}"
-                                   value="{{ line.counted_qty if line.counted_qty is not none else '' }}"
+                                   value="{{ line.counted_qty|default(0, true) }}"
                                    style="width: 100px; padding: 0.25rem;"
                                    min="0"
                                    {% if plan.status == 'applied' %}readonly{% endif %}>
                         </td>
                         <td>
-                            {% if line.counted_qty is not none %}
-                                {% set diff = line.counted_qty - line.book_qty %}
-                                {% if diff != 0 %}
-                                    <span style="color: {% if diff < 0 %}#e74c3c{% else %}#27ae60{% endif %};">
-                                        {{ '%+.2f'|format(diff) }}
-                                    </span>
-                                {% else %}
-                                    <span style="color: #27ae60;">&#10003;</span>
-                                {% endif %}
+                            {% set diff = (line.counted_qty or 0) - line.book_qty %}
+                            {% if diff != 0 %}
+                                <span style="color: {% if diff < 0 %}#e74c3c{% else %}#27ae60{% endif %};">
+                                    {{ '%+.2f'|format(diff) }}
+                                </span>
                             {% else %}
-                                <span style="color: #95a5a6;">-</span>
+                                <span style="color: #27ae60;">&#10003;</span>
                             {% endif %}
                         </td>
                         <td>
