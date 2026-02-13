@@ -12,6 +12,7 @@
     {% if current_user.is_admin() %}
     <div style="margin-top: 1rem;">
         <a href="{{ url_for('raw_material.item_new') }}" class="btn btn-success">新增原材料</a>
+        <a href="{{ url_for('raw_material.import_raw_items') }}" class="btn" style="margin-left: 0.5rem; background-color: #e67e22;">批量匯入</a>
     </div>
     {% endif %}
 

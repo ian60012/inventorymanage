@@ -1,14 +1,19 @@
 """
 原材料路由
 """
-from flask import Blueprint, render_template, request, redirect, url_for, flash
+from flask import Blueprint, render_template, request, redirect, url_for, flash, current_app, send_file
 from flask_login import login_required, current_user
+from werkzeug.utils import secure_filename
 from extensions import db
 from models import (
     RawItem, RawItemInventory, RawInOutDoc, RawInOutLine,
     RawStockMovement, RawStocktakePlan, RawStocktakeLine, AuditLog,
 )
 from datetime import datetime, date
+from pathlib import Path
+import os
+from utils.raw_material_importer import import_raw_items_from_excel
+from utils.raw_template_generator import generate_raw_import_template, RAW_TEMPLATE_DOWNLOAD_FILENAME
 from utils.raw_material_helpers import (
     get_or_create_raw_inventory,
     apply_raw_movement,
@@ -572,3 +577,71 @@ def delete_stocktake(plan_id):
     db.session.commit()
     flash(f'盘点计划 "{plan_name}" 已删除', 'success')
     return redirect(url_for('raw_material.stocktakes_list'))
+
+
+# ========== Excel 批量匯入 ==========
+
+@bp.route('/import', methods=['GET', 'POST'])
+@admin_required
+def import_raw_items():
+    """批量匯入原材料（Excel 上傳）"""
+    if request.method == 'POST':
+        if 'file' not in request.files:
+            flash('请选择文件', 'error')
+            return redirect(request.url)
+
+        file = request.files['file']
+        if file.filename == '':
+            flash('请选择文件', 'error')
+            return redirect(request.url)
+
+        if not file.filename.endswith('.xlsx'):
+            flash('只支持 .xlsx 格式文件', 'error')
+            return redirect(request.url)
+
+        upload_folder = Path(current_app.config['UPLOAD_FOLDER'])
+        filename = secure_filename(file.filename)
+        file_path = upload_folder / filename
+        file.save(str(file_path))
+
+        try:
+            result = import_raw_items_from_excel(str(file_path))
+            flash(
+                f'匯入成功！新增 {result["items_created"]} 个原材料，'
+                f'更新 {result["items_updated"]} 个，'
+                f'扫描 {result["raw_rows_scanned"]} 行，'
+                f'去重后 {result["unique_items"]} 个唯一品项。',
+                'success'
+            )
+        except ValueError as e:
+            flash(f'匯入失败（格式错误）: {str(e)}', 'error')
+        except Exception as e:
+            import traceback
+            current_app.logger.error(f"原材料匯入异常: {traceback.format_exc()}")
+            flash(f'匯入失败: {str(e)}', 'error')
+        finally:
+            if file_path.exists():
+                os.remove(file_path)
+
+        return redirect(url_for('raw_material.import_raw_items'))
+
+    recent_imports = AuditLog.query.filter_by(action='import_raw_materials_excel') \
+        .order_by(AuditLog.created_at.desc()).limit(10).all()
+    return render_template('raw_material/import_items.html', recent_imports=recent_imports)
+
+
+@bp.route('/download_template')
+@admin_required
+def download_raw_template():
+    """下载原材料匯入範本"""
+    try:
+        template_file = generate_raw_import_template()
+        return send_file(
+            template_file,
+            mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            as_attachment=True,
+            download_name=RAW_TEMPLATE_DOWNLOAD_FILENAME,
+        )
+    except Exception as e:
+        flash(f'生成范本失败: {str(e)}', 'error')
+        return redirect(url_for('raw_material.import_raw_items'))
