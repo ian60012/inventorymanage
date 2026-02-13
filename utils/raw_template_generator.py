@@ -25,6 +25,10 @@ def generate_raw_import_template():
         'C': 16,   # Spec
         'D': 10,   # Unit
         'E': 14,   # Safety Stock
+        'F': 18,   # Max Daily Usage
+        'G': 18,   # Avg Daily Usage
+        'H': 18,   # Max Lead Time Days
+        'I': 18,   # Avg Lead Time Days
     }
     for col, width in column_widths.items():
         ws.column_dimensions[col].width = width
@@ -35,7 +39,10 @@ def generate_raw_import_template():
     data_alignment = Alignment(horizontal="left", vertical="center")
 
     # Row 1: 表頭
-    headers = ["Item Code", "Name", "Spec", "Unit", "Safety Stock"]
+    headers = [
+        "Item Code", "Name", "Spec", "Unit", "Safety Stock",
+        "Max Daily Usage", "Avg Daily Usage", "Max Lead Time Days", "Avg Lead Time Days",
+    ]
     for col_idx, header in enumerate(headers, start=1):
         cell = ws.cell(row=1, column=col_idx)
         cell.value = header
@@ -45,9 +52,9 @@ def generate_raw_import_template():
 
     # Row 2-4: 示例數據
     example_data = [
-        ["RM-001", "Flour", "25kg/bag", "kg", 500],
-        ["RM-002", "Sugar", "50kg/bag", "kg", 300],
-        ["RM-003", "Olive Oil", "5L/drum", "L", 100],
+        ["RM-001", "Flour", "25kg/bag", "kg", 500, 50, 30, 14, 7],
+        ["RM-002", "Sugar", "50kg/bag", "kg", 300, None, None, None, None],
+        ["RM-003", "Olive Oil", "5L/drum", "L", 100, 10, 6, 21, 10],
     ]
     for row_idx, row_data in enumerate(example_data, start=2):
         for col_idx, value in enumerate(row_data, start=1):
@@ -57,17 +64,20 @@ def generate_raw_import_template():
 
     # Row 6: 說明
     note_row = 6
-    ws.merge_cells(f'A{note_row}:E{note_row}')
+    ws.merge_cells(f'A{note_row}:I{note_row}')
     note_cell = ws.cell(row=note_row, column=1)
     note_cell.value = (
         "Required: Item Code, Name. "
-        "Optional: Spec, Unit (default: kg), Safety Stock. "
+        "Optional: Spec, Unit (default: kg), Safety Stock, "
+        "Max Daily Usage, Avg Daily Usage, Max Lead Time Days, Avg Lead Time Days. "
+        "If all 4 calculation params are filled, safety stock is auto-calculated: "
+        "(Max Daily Usage x Max Lead Time) - (Avg Daily Usage x Avg Lead Time). "
         "Duplicate Item Code rows are merged (last value wins). "
         "Delete the example rows and fill in your data."
     )
     note_cell.font = Font(size=9, italic=True, color="666666")
     note_cell.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
-    ws.row_dimensions[note_row].height = 40
+    ws.row_dimensions[note_row].height = 50
 
     output = BytesIO()
     wb.save(output)

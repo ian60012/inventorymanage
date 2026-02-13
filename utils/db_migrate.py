@@ -274,6 +274,30 @@ def upgrade_sqlite_v5(db_path):
         conn.close()
 
 
+# v6: raw_items 新增安全库存计算参数（4 列）
+def upgrade_sqlite_v6(db_path):
+    conn = sqlite3.connect(db_path)
+    try:
+        if conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='raw_items'").fetchone() is None:
+            return  # 表不存在，交给 create_all
+        cur = conn.execute("PRAGMA table_info(raw_items)")
+        existing = [row[1] for row in cur]
+        new_cols = [
+            ('max_daily_usage', 'REAL', None),
+            ('avg_daily_usage', 'REAL', None),
+            ('max_lead_time_days', 'INTEGER', None),
+            ('avg_lead_time_days', 'INTEGER', None),
+        ]
+        for col_name, col_type, default in new_cols:
+            if col_name in existing:
+                continue
+            default_clause = f" DEFAULT {default}" if default else ""
+            conn.execute(f"ALTER TABLE raw_items ADD COLUMN {col_name} {col_type}{default_clause}")
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def run_upgrade(engine):
     """根据数据库类型执行升级（目前仅处理 SQLite）"""
     url = str(engine.url)
@@ -286,3 +310,4 @@ def run_upgrade(engine):
     upgrade_sqlite_v3(db_path)
     upgrade_sqlite_v4(db_path)
     upgrade_sqlite_v5(db_path)
+    upgrade_sqlite_v6(db_path)

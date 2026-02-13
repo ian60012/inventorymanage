@@ -30,18 +30,19 @@ def _low_stock_items(limit=20):
 
 
 def _raw_low_stock_items(limit=20):
-    """原材料帐面低于安全库存的品项列表"""
+    """原材料帐面低于安全库存的品项列表（优先使用公式计算值，否则使用手动输入值）"""
     out = []
     for item in RawItem.query.filter_by(is_active=True).all():
-        if item.safety_stock is None:
+        safety = item.effective_safety_stock()
+        if safety is None:
             continue
         inv = item.inventory
         qty = inv.quantity if inv else 0
-        if qty < item.safety_stock:
+        if qty < safety:
             out.append({
                 'item': item,
                 'quantity': qty,
-                'safety_stock': item.safety_stock,
+                'safety_stock': safety,
             })
     out.sort(key=lambda x: x['safety_stock'] - x['quantity'], reverse=True)
     return out[:limit]
