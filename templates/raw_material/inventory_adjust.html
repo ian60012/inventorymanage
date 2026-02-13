@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}原材料手动调帐 - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>原材料手动调帐</h1>
+    <p style="margin-top: 1rem; color: #666;">将指定原材料的当前帐面直接设为以下数值，并记录一条调整流水。</p>
+
+    <form method="POST" style="margin-top: 1.5rem; max-width: 32rem;">
+        <div class="form-group">
+            <label for="item_id">原材料</label>
+            <select id="item_id" name="item_id" required>
+                <option value="">请选择原材料</option>
+                {% for it in items %}
+                <option value="{{ it.id }}" data-qty="{{ it.inventory.quantity if it.inventory else 0 }}" data-unit="{{ it.unit }}">
+                    {{ it.item_code }} - {{ it.name }}
+                    {% if it.inventory %}(当前 {{ it.inventory.quantity }} {{ it.unit }}){% endif %}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="quantity">帐面数量</label>
+            <input type="number" step="any" id="quantity" name="quantity" min="0" value="0">
+            <span id="unit-hint" style="margin-left: 0.5rem; color: #666;"></span>
+        </div>
+        <div class="form-group">
+            <label for="notes">备注</label>
+            <input type="text" id="notes" name="notes" placeholder="如：盘点后调整">
+        </div>
+        <button type="submit" class="btn btn-success">确认调整</button>
+        <a href="{{ url_for('raw_material.movements') }}" class="btn" style="margin-left: 1rem;">查看流水</a>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function(){
+    var sel = document.getElementById('item_id');
+    var qtyInput = document.getElementById('quantity');
+    var unitHint = document.getElementById('unit-hint');
+    if (sel && qtyInput) {
+        sel.addEventListener('change', function(){
+            var opt = this.options[this.selectedIndex];
+            if (opt && opt.value) {
+                var q = opt.getAttribute('data-qty');
+                var u = opt.getAttribute('data-unit');
+                qtyInput.value = q !== null && q !== undefined ? q : 0;
+                if (unitHint) unitHint.textContent = u || '';
+            }
+        });
+    }
+})();
+</script>
+{% endblock %}

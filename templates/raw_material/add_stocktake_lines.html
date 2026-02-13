@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}添加原材料盘点行 - {{ plan.name }} - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>添加盘点行 - {{ plan.name }}</h1>
+    <p style="margin-top: 1rem; color: #666;">
+        选择要加入的原材料即可添加盘点行（每品项一行，帐面取自当前库存）。
+    </p>
+
+    <form method="POST" id="add-stocktake-lines-form" style="margin-top: 2rem;">
+        <div class="form-group">
+            <label>选择原材料</label>
+            <p style="color: #666; font-size: 0.9rem; margin-top: 0.5rem;">
+                按物料代码前缀批量选择，或展开后单独选择（已加入的品项会标注）
+            </p>
+            <div style="max-height: 300px; overflow-y: auto; border: 1px solid #ddd; padding: 1rem; margin-top: 0.5rem;">
+                {% if items_by_prefix %}
+                    {% for prefix, items in items_by_prefix.items() %}
+                    <div style="margin-bottom: 1rem; border-bottom: 1px solid #eee; padding-bottom: 0.5rem;">
+                        <label style="display: block; font-weight: 600; margin-bottom: 0.5rem; cursor: pointer;">
+                            <input type="checkbox"
+                                   class="prefix-checkbox"
+                                   data-prefix="{{ prefix }}"
+                                   onchange="togglePrefix('{{ prefix }}', this.checked)"
+                                   style="margin-right: 0.5rem;">
+                            <span style="color: #3498db;">{{ prefix }}</span>
+                            <span style="color: #666; font-size: 0.9rem;">({{ items|length }} 个)</span>
+                        </label>
+                        <div class="prefix-items" data-prefix="{{ prefix }}" style="margin-left: 2rem; display: none;">
+                            {% for item in items %}
+                            <label style="display: block; margin-bottom: 0.5rem; font-weight: normal;">
+                                <input type="checkbox"
+                                       name="selected_items"
+                                       value="{{ item.id }}"
+                                       class="item-checkbox-{{ prefix }}"
+                                       {% if item.id in existing_item_ids %}disabled{% endif %}>
+                                {{ item.item_code }} - {{ item.name }} {% if item.spec %}({{ item.spec }}){% endif %} [{{ item.unit }}]
+                                {% if item.id in existing_item_ids %}<span style="color: #95a5a6;">(已在本计划中)</span>{% endif %}
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                <p style="color: #666;">暂无可用原材料</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <script>
+        function togglePrefix(prefix, checked) {
+            const itemsDiv = document.querySelector('.prefix-items[data-prefix="' + prefix + '"]');
+            const checkboxes = itemsDiv ? itemsDiv.querySelectorAll('.item-checkbox-' + prefix + ':not([disabled])') : [];
+            if (checked) {
+                if (itemsDiv) itemsDiv.style.display = 'block';
+                checkboxes.forEach(cb => cb.checked = true);
+            } else {
+                checkboxes.forEach(cb => cb.checked = false);
+            }
+        }
+        document.querySelectorAll('.prefix-checkbox').forEach(checkbox => {
+            checkbox.closest('label').addEventListener('click', function(e) {
+                if (e.target === checkbox) return;
+                const prefix = checkbox.dataset.prefix;
+                const itemsDiv = document.querySelector('.prefix-items[data-prefix="' + prefix + '"]');
+                if (itemsDiv) itemsDiv.style.display = itemsDiv.style.display === 'none' || !itemsDiv.style.display ? 'block' : 'none';
+            });
+        });
+        </script>
+
+        <div style="margin-top: 2rem;">
+            <button type="submit" class="btn btn-success" id="btn-add-lines">添加盘点行</button>
+            <a href="{{ url_for('raw_material.stocktake_detail', plan_id=plan.id) }}" class="btn" style="margin-left: 1rem;">取消</a>
+            <span id="selection-hint" style="margin-left: 1rem; color: #666; font-size: 0.9rem;"></span>
+        </div>
+    </form>
+    <script>
+    (function() {
+        var form = document.getElementById('add-stocktake-lines-form');
+        var hint = document.getElementById('selection-hint');
+        function updateHint() {
+            var items = form.querySelectorAll('input[name="selected_items"]:checked');
+            hint.textContent = '已选：' + items.length + ' 个原材料';
+        }
+        form.querySelectorAll('input[name="selected_items"]').forEach(function(cb) {
+            cb.addEventListener('change', updateHint);
+        });
+        updateHint();
+        form.addEventListener('submit', function(e) {
+            var items = form.querySelectorAll('input[name="selected_items"]:checked');
+            if (items.length === 0) {
+                e.preventDefault();
+                alert('请至少选择一种原材料，再点击「添加盘点行」。');
+                return false;
+            }
+        });
+    })();
+    </script>
+</div>
+{% endblock %}

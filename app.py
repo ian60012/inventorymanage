@@ -37,6 +37,8 @@ from models import (
     InOutDoc, InOutLine, StockTransfer,
     StocktakePlan, StocktakeLine, Location, AuditLog, User,
     ZoneArchiveRecord,
+    RawItem, RawItemInventory, RawInOutDoc, RawInOutLine,
+    RawStockMovement, RawStocktakePlan, RawStocktakeLine,
 )
 
 @login_manager.user_loader
@@ -44,12 +46,13 @@ def load_user(user_id):
     return User.query.get(int(user_id))
 
 # Import routes
-from routes import main, admin, auth
+from routes import main, admin, auth, raw_material
 
 # Register blueprints
 app.register_blueprint(main.bp)
 app.register_blueprint(admin.bp, url_prefix='/admin')
 app.register_blueprint(auth.bp, url_prefix='/auth')
+app.register_blueprint(raw_material.bp, url_prefix='/admin/raw-materials')
 
 # Register Jinja2 filters for timezone conversion
 from utils.timezone_utils import format_datetime_melbourne
@@ -71,6 +74,11 @@ with app.app_context():
         inv = ItemInventory.query.filter_by(item_id=item.id).first()
         if inv is None:
             db.session.add(ItemInventory(item_id=item.id, book_qty_case=0, book_qty_inner=0))
+    # 为已有 RawItem 补建 RawItemInventory（若不存在）
+    for raw_item in RawItem.query.all():
+        rinv = RawItemInventory.query.filter_by(item_id=raw_item.id).first()
+        if rinv is None:
+            db.session.add(RawItemInventory(item_id=raw_item.id, quantity=0))
     db.session.commit()
 
     # v3: 种子库区（若不存在）并将现有总账迁移到默认库区 HQ Freezer

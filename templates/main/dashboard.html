@@ -17,6 +17,9 @@
         {% if current_user.is_manager() %}
         <a href="{{ url_for('admin.inventory_adjust') }}" class="btn">手动调整账面</a>
         <a href="{{ url_for('admin.items_list') }}" class="btn">产品列表</a>
+        <span style="margin: 0 0.25rem; color: #ccc;">|</span>
+        <a href="{{ url_for('raw_material.in_out_docs_list') }}" class="btn" style="background-color: #e67e22;">原材料出入库</a>
+        <a href="{{ url_for('raw_material.items_list') }}" class="btn" style="background-color: #e67e22;">原材料列表</a>
         {% endif %}
         {% if current_user.is_admin() %}
         <a href="{{ url_for('admin.users_list') }}" class="btn">用户管理</a>
@@ -28,7 +31,7 @@
 
 {% if current_user.is_manager() and low_stock_items %}
 <div class="card" style="border-left: 4px solid #e74c3c;">
-    <h2>⚠ 最低库存预警（{{ low_stock_items|length }} 项）</h2>
+    <h2>⚠ 成品最低库存预警（{{ low_stock_items|length }} 项）</h2>
     <p style="color: #666; font-size: 0.9rem;">当前账面总包数低于安全库存的品项</p>
     <table style="margin-top: 1rem;">
         <thead>
@@ -58,8 +61,40 @@
 </div>
 {% endif %}
 
+{% if current_user.is_manager() and raw_low_stock_items %}
+<div class="card" style="border-left: 4px solid #e67e22;">
+    <h2>⚠ 原材料库存预警（{{ raw_low_stock_items|length }} 项）</h2>
+    <p style="color: #666; font-size: 0.9rem;">当前帐面低于安全库存的原材料</p>
+    <table style="margin-top: 1rem;">
+        <thead>
+            <tr>
+                <th>物料编码</th>
+                <th>名称</th>
+                <th>当前帐面</th>
+                <th>安全库存</th>
+                <th>单位</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in raw_low_stock_items %}
+            <tr>
+                <td><a href="{{ url_for('raw_material.item_edit', item_id=row.item.id) }}">{{ row.item.item_code }}</a></td>
+                <td>{{ row.item.name }}</td>
+                <td>{{ row.quantity }}</td>
+                <td>{{ row.safety_stock }}</td>
+                <td>{{ row.item.unit }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <p style="margin-top: 1rem;">
+        <a href="{{ url_for('raw_material.items_list') }}" class="btn" style="background-color: #e67e22;">查看全部原材料</a>
+    </p>
+</div>
+{% endif %}
+
 <div class="card">
-    <h2>最近出入库</h2>
+    <h2>最近成品出入库</h2>
     {% if recent_movements %}
     <table>
         <thead>
@@ -90,6 +125,35 @@
     {% endif %}
 </div>
 
+{% if recent_raw_movements %}
+<div class="card">
+    <h2>最近原材料出入库</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>时间</th>
+                <th>原材料</th>
+                <th>类型</th>
+                <th>数量</th>
+                <th>单位</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for m in recent_raw_movements %}
+            <tr>
+                <td>{{ m.created_at|melbourne_time }}</td>
+                <td>{{ m.item.item_code }}</td>
+                <td>{% if m.movement_type == 'in' %}入库{% elif m.movement_type == 'out' %}出库{% else %}调整{% endif %}</td>
+                <td>{{ m.quantity }}</td>
+                <td>{{ m.item.unit if m.item else '-' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <a href="{{ url_for('raw_material.movements') }}" class="btn" style="margin-top: 0.5rem; background-color: #e67e22;">查看原材料全部流水</a>
+</div>
+{% endif %}
+
 <div class="card">
     <h2>最近盘点计划</h2>
     {% if recent_stocktakes %}
@@ -107,7 +171,7 @@
             <tr>
                 <td>{{ p.name }}</td>
                 <td>
-                    {% if p.status == 'draft' %}草稿{% elif p.status == 'counting' %}盘点中{% elif p.status == 'reviewing' %}审核中{% else %}已完成{% endif %}
+                    {% if p.status == 'draft' %}草稿{% elif p.status == 'counting' %}盘点中{% elif p.status == 'reviewing' %}审核中{% elif p.status == 'applied' %}已套用{% else %}已完成{% endif %}
                 </td>
                 <td>{{ p.created_at|melbourne_time }}</td>
                 <td><a href="{{ url_for('admin.stocktake_detail', plan_id=p.id) }}" class="btn" style="padding: 0.25rem 0.75rem;">查看</a></td>
@@ -123,4 +187,3 @@
     {% endif %}
 </div>
 {% endblock %}
-
