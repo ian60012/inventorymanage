@@ -37,6 +37,8 @@
                         <span style="color: #f39c12;">审核中</span>
                     {% elif plan.status == 'completed' %}
                         <span style="color: #27ae60;">已完成</span>
+                    {% elif plan.status == 'applied' %}
+                        <span style="color: #8e44ad;">已套用</span>
                     {% endif %}
                 </td>
                 <td>{{ plan.base_date.strftime('%Y-%m-%d') if plan.base_date else '-' }}</td>

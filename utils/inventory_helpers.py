@@ -6,6 +6,11 @@ from extensions import db
 from models import Item, ItemInventory, ItemZoneInventory, StockMovement, StockTransfer, InOutDoc
 
 
+class InsufficientStockError(ValueError):
+    """库存不足异常"""
+    pass
+
+
 def get_or_create_item_inventory(item_id):
     """获取或创建该 Item 的 ItemInventory（无则创建 0,0）"""
     inv = ItemInventory.query.filter_by(item_id=item_id).first()
@@ -80,6 +85,14 @@ def apply_movement_zone(item_id, location_id, movement_type, qty_case, qty_inner
     zi = get_or_create_zone_inventory(item_id, location_id)
     qty_case = int(qty_case or 0)
     qty_inner = int(qty_inner or 0)
+    if movement_type == 'out':
+        if zi.book_qty_case < qty_case or zi.book_qty_inner < qty_inner:
+            item = Item.query.get(item_id)
+            raise InsufficientStockError(
+                f'庫存不足：{item.item_code if item else ""} '
+                f'現有 {zi.book_qty_case}箱{zi.book_qty_inner}包，'
+                f'嘗試出庫 {qty_case}箱{qty_inner}包'
+            )
     if movement_type == 'in':
         zi.book_qty_case += qty_case
         zi.book_qty_inner += qty_inner
@@ -104,10 +117,17 @@ def apply_movement_zone(item_id, location_id, movement_type, qty_case, qty_inner
 
 def apply_transfer(item_id, from_location_id, to_location_id, qty_case, qty_inner,
                    user_id=None, notes=None):
-    """挪库：从 from 库区减、向 to 库区加，总账不变。允许负库存不在此处校验。"""
+    """挪库：从 from 库区减、向 to 库区加，总账不变。"""
     qty_case = int(qty_case or 0)
     qty_inner = int(qty_inner or 0)
     z_from = get_or_create_zone_inventory(item_id, from_location_id)
+    if z_from.book_qty_case < qty_case or z_from.book_qty_inner < qty_inner:
+        item = Item.query.get(item_id)
+        raise InsufficientStockError(
+            f'來源庫區庫存不足：{item.item_code if item else ""} '
+            f'現有 {z_from.book_qty_case}箱{z_from.book_qty_inner}包，'
+            f'嘗試挪出 {qty_case}箱{qty_inner}包'
+        )
     z_to = get_or_create_zone_inventory(item_id, to_location_id)
     z_from.book_qty_case -= qty_case
     z_from.book_qty_inner -= qty_inner

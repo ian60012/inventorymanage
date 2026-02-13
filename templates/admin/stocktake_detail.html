@@ -8,7 +8,7 @@
         <div>
             <h1>{{ plan.name }}</h1>
             <p style="color: #666; margin-top: 0.5rem;">
-                状态: 
+                状态:
                 {% if plan.status == 'draft' %}
                     <span style="color: #95a5a6;">草稿</span>
                 {% elif plan.status == 'counting' %}
@@ -17,16 +17,28 @@
                     <span style="color: #f39c12;">审核中</span>
                 {% elif plan.status == 'completed' %}
                     <span style="color: #27ae60;">已完成</span>
+                {% elif plan.status == 'applied' %}
+                    <span style="color: #8e44ad;">已套用</span>
                 {% endif %}
             </p>
         </div>
         <div>
             <a href="{{ url_for('admin.export_stocktake', plan_id=plan.id) }}" class="btn btn-success">导出Excel</a>
+            {% if plan.status == 'completed' and current_user.is_manager() %}
+            <form method="POST" action="{{ url_for('admin.apply_stocktake', plan_id=plan.id) }}" style="display: inline;">
+                <button type="submit" class="btn" style="margin-left: 0.5rem; background-color: #8e44ad; color: #fff;"
+                        onclick="return confirm('確定要將盤點結果套用到庫存嗎？此操作會修改庫區帳面數量，不可撤銷！')">
+                    套用庫存
+                </button>
+            </form>
+            {% endif %}
+            {% if plan.status != 'applied' %}
             <a href="{{ url_for('admin.add_stocktake_lines', plan_id=plan.id) }}" class="btn" style="margin-left: 0.5rem;">添加盘点行</a>
+            {% endif %}
             <a href="{{ url_for('admin.stocktakes_list') }}" class="btn" style="margin-left: 0.5rem;">返回列表</a>
         </div>
     </div>
-    
+
     <div style="margin-top: 1rem; padding: 1rem; background-color: #f8f9fa; border-radius: 4px;">
         {% if plan.location %}
         <p><strong>盘点库区：</strong>{{ plan.location.name }}</p>
@@ -45,11 +57,18 @@
 
 <div class="card">
     <h2>盘点明细 (共 {{ lines|length }} 行)</h2>
-    <p style="color: #666; font-size: 0.9rem; margin-top: 0.5rem;">
-        差异 = 盘点数 − 账面。若要以实盘结果更新系统账面，请到 <a href="{{ url_for('admin.inventory_adjust') }}">手动调整账面</a> 操作。
+    {% if plan.status == 'applied' %}
+    <p style="color: #8e44ad; font-size: 0.9rem; margin-top: 0.5rem;">
+        此盤點計畫已套用到庫存，帳面數據已更新。
     </p>
-    
+    {% else %}
+    <p style="color: #666; font-size: 0.9rem; margin-top: 0.5rem;">
+        差异 = 盘点数 − 账面。状态变为「已完成」后可点击「套用庫存」将实盘数写入帐面。
+    </p>
+    {% endif %}
+
     <form method="POST" action="{{ url_for('admin.update_stocktake_count', plan_id=plan.id) }}">
+        {% if plan.status != 'applied' %}
         <div style="margin-bottom: 1rem;">
             <label for="status">更新状态：</label>
             <select id="status" name="status" style="padding: 0.5rem; margin-left: 0.5rem;">
@@ -59,7 +78,8 @@
                 <option value="completed" {% if plan.status == 'completed' %}selected{% endif %}>已完成</option>
             </select>
         </div>
-        
+        {% endif %}
+
         <div style="overflow-x: auto;">
             <table>
                 <thead>
@@ -88,18 +108,20 @@
                         <td>{{ line.book_qty_case }}</td>
                         <td>{{ line.book_qty_inner }}</td>
                         <td>
-                            <input type="number" 
-                                   name="counted_case_{{ line.id }}" 
+                            <input type="number"
+                                   name="counted_case_{{ line.id }}"
                                    value="{{ line.counted_qty_case if line.counted_qty_case is not none else '' }}"
                                    style="width: 80px; padding: 0.25rem;"
-                                   min="0">
+                                   min="0"
+                                   {% if plan.status == 'applied' %}readonly{% endif %}>
                         </td>
                         <td>
-                            <input type="number" 
-                                   name="counted_inner_{{ line.id }}" 
+                            <input type="number"
+                                   name="counted_inner_{{ line.id }}"
                                    value="{{ line.counted_qty_inner if line.counted_qty_inner is not none else '' }}"
                                    style="width: 80px; padding: 0.25rem;"
-                                   min="0">
+                                   min="0"
+                                   {% if plan.status == 'applied' %}readonly{% endif %}>
                         </td>
                         <td>
                             {% if line.counted_qty_case is not none or line.counted_qty_inner is not none %}
@@ -117,11 +139,12 @@
                             {% endif %}
                         </td>
                         <td>
-                            <input type="text" 
-                                   name="notes_{{ line.id }}" 
+                            <input type="text"
+                                   name="notes_{{ line.id }}"
                                    value="{{ line.notes or '' }}"
                                    style="width: 150px; padding: 0.25rem;"
-                                   placeholder="备注">
+                                   placeholder="备注"
+                                   {% if plan.status == 'applied' %}readonly{% endif %}>
                         </td>
                     </tr>
                     {% else %}
@@ -134,8 +157,8 @@
                 </tbody>
             </table>
         </div>
-        
-        {% if lines %}
+
+        {% if lines and plan.status != 'applied' %}
         <div style="margin-top: 1.5rem;">
             <button type="submit" class="btn btn-success">保存盘点数据</button>
         </div>
@@ -143,4 +166,3 @@
     </form>
 </div>
 {% endblock %}
-

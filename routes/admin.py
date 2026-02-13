@@ -19,6 +19,7 @@ from utils.inventory_helpers import (
     apply_movement, apply_movement_zone, apply_transfer,
     sync_item_inventory_from_zones,
     next_inbound_doc_no,
+    InsufficientStockError,
 )
 from pathlib import Path
 import os
@@ -316,15 +317,28 @@ def items_list():
     if not current_user.is_manager():
         flash('需要管理员或经理权限', 'error')
         return redirect(url_for('main.dashboard'))
-    
+
     page = request.args.get('page', 1, type=int)
     per_page = 50
-    
-    items = Item.query.order_by(Item.item_code).paginate(
+    search = request.args.get('search', '').strip()
+    status = request.args.get('status', '').strip()
+
+    q = Item.query
+    if search:
+        q = q.filter(db.or_(
+            Item.item_code.ilike(f'%{search}%'),
+            Item.name.ilike(f'%{search}%'),
+        ))
+    if status == 'active':
+        q = q.filter_by(is_active=True)
+    elif status == 'inactive':
+        q = q.filter_by(is_active=False)
+
+    items = q.order_by(Item.item_code).paginate(
         page=page, per_page=per_page, error_out=False
     )
-    
-    return render_template('admin/items_list.html', items=items)
+
+    return render_template('admin/items_list.html', items=items, search=search, status=status)
 
 @bp.route('/items/<int:item_id>/edit', methods=['GET', 'POST'])
 @admin_required
@@ -540,8 +554,13 @@ def in_out_doc_new_out():
                 if item_id and (qty_case != 0 or qty_inner != 0):
                     line = InOutLine(doc_id=doc.id, item_id=item_id, qty_case=qty_case, qty_inner=qty_inner, notes=notes)
                     db.session.add(line)
-                    apply_movement_zone(item_id, location_id, 'out', qty_case, qty_inner,
-                                        user_id=current_user.id, notes=notes, in_out_doc_id=doc.id)
+                    try:
+                        apply_movement_zone(item_id, location_id, 'out', qty_case, qty_inner,
+                                            user_id=current_user.id, notes=notes, in_out_doc_id=doc.id)
+                    except InsufficientStockError as e:
+                        db.session.rollback()
+                        flash(str(e), 'error')
+                        return redirect(url_for('admin.in_out_doc_new_out'))
                     line_count += 1
         if line_count == 0:
             db.session.rollback()
@@ -934,16 +953,88 @@ def update_stocktake_count(plan_id):
         if notes is not None:
             line.notes = notes
     
-    # 更新计划状态
+    # 更新计划状态（含状态转换验证）
     new_status = request.form.get('status')
-    if new_status in ['draft', 'counting', 'reviewing', 'completed']:
-        plan.status = new_status
-    
+    if new_status and new_status != plan.status:
+        allowed = StocktakePlan.VALID_TRANSITIONS.get(plan.status, [])
+        if new_status in allowed:
+            plan.status = new_status
+        else:
+            flash(f'狀態不允許從「{plan.status}」變更為「{new_status}」', 'error')
+            return redirect(url_for('admin.stocktake_detail', plan_id=plan_id))
+
     plan.updated_at = datetime.utcnow()
     db.session.commit()
-    
+
     flash('盘点数量已更新', 'success')
     return redirect(url_for('admin.stocktake_detail', plan_id=plan_id))
+
+
+@bp.route('/stocktakes/<int:plan_id>/apply', methods=['POST'])
+@manager_required
+def apply_stocktake(plan_id):
+    """將盤點結果套用到庫存：以實盤數更新庫區帳面，記錄調整 movement"""
+    plan = StocktakePlan.query.get_or_404(plan_id)
+
+    if plan.status != 'completed':
+        flash('只有「已完成」狀態的盤點計畫才能套用庫存', 'error')
+        return redirect(url_for('admin.stocktake_detail', plan_id=plan_id))
+
+    # 检查所有行都有盘点数量
+    uncounted = []
+    for line in plan.lines:
+        if line.counted_qty_case is None or line.counted_qty_inner is None:
+            uncounted.append(line.item.item_code if line.item else f'line#{line.id}')
+    if uncounted:
+        flash(f'以下品項尚未填寫盤點數量，無法套用：{", ".join(uncounted[:10])}', 'error')
+        return redirect(url_for('admin.stocktake_detail', plan_id=plan_id))
+
+    # 套用：对每行设定库区库存为实盘数，记录 movement
+    applied_count = 0
+    for line in plan.lines:
+        zi = get_or_create_zone_inventory(line.item_id, line.location_id)
+        old_case = zi.book_qty_case
+        old_inner = zi.book_qty_inner
+        delta_case = line.counted_qty_case - old_case
+        delta_inner = line.counted_qty_inner - old_inner
+
+        if delta_case == 0 and delta_inner == 0:
+            continue
+
+        zi.book_qty_case = line.counted_qty_case
+        zi.book_qty_inner = line.counted_qty_inner
+
+        notes = (
+            f'盤點套用（計畫#{plan.id} {plan.name}）'
+            f' 帳面 {old_case}箱{old_inner}包 → 實盤 {line.counted_qty_case}箱{line.counted_qty_inner}包'
+        )
+        rec = StockMovement(
+            item_id=line.item_id,
+            movement_type='adjustment',
+            qty_case=delta_case,
+            qty_inner=delta_inner,
+            notes=notes,
+            user_id=current_user.id,
+            location_id=line.location_id,
+        )
+        db.session.add(rec)
+        sync_item_inventory_from_zones(line.item_id)
+        applied_count += 1
+
+    plan.status = 'applied'
+    plan.updated_at = datetime.utcnow()
+
+    audit = AuditLog(
+        action='stocktake_apply',
+        user_id=current_user.id,
+        details=f'盤點套用：計畫#{plan.id} "{plan.name}"，調整 {applied_count} 個品項',
+    )
+    db.session.add(audit)
+
+    db.session.commit()
+    flash(f'盤點結果已套用庫存，共調整 {applied_count} 個品項', 'success')
+    return redirect(url_for('admin.stocktake_detail', plan_id=plan_id))
+
 
 @bp.route('/stocktakes/<int:plan_id>/add_lines', methods=['GET', 'POST'])
 @login_required
