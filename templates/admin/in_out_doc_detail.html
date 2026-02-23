@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="card">
-    <div style="display: flex; justify-content: space-between; align-items: center;">
+    <div class="flex-header" style="display: flex; justify-content: space-between; align-items: center;">
         <h1>{% if doc.doc_type == 'in' %}入库单{% else %}出库单{% endif %} {{ doc.doc_no }}</h1>
         <a href="{{ url_for('admin.in_out_docs_list') }}" class="btn">返回列表</a>
     </div>
@@ -19,6 +19,7 @@
 
 <div class="card">
     <h2>明细 (共 {{ doc.lines|length }} 行)</h2>
+    <div class="table-wrap">
     <table>
         <thead>
             <tr>
@@ -45,5 +46,6 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
 </div>
 {% endblock %}

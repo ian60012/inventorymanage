@@ -38,7 +38,7 @@
 
         <h3 style="margin-top: 2rem;">明细</h3>
         <div id="lines-container">
-            <table style="margin-top: 0.5rem;">
+            <table class="line-items-table" style="margin-top: 0.5rem;">
                 <thead>
                     <tr>
                         <th>原材料</th>
@@ -49,7 +49,7 @@
                 </thead>
                 <tbody id="lines-tbody">
                     <tr class="line-row">
-                        <td>
+                        <td data-label="原材料">
                             <select name="item_id_0" class="line-item">
                                 <option value="">请选择</option>
                                 {% for it in items %}
@@ -57,9 +57,9 @@
                                 {% endfor %}
                             </select>
                         </td>
-                        <td><input type="number" step="any" name="quantity_0" value="0" min="0" style="width: 100px;"></td>
-                        <td><input type="text" name="notes_0" placeholder="备注" style="width: 150px;"></td>
-                        <td><button type="button" class="btn btn-danger remove-line" style="padding: 0.25rem 0.5rem;">删</button></td>
+                        <td data-label="数量"><input type="number" step="any" name="quantity_0" value="0" min="0" style="width: 100px;"></td>
+                        <td data-label="备注"><input type="text" name="notes_0" placeholder="备注" style="width: 150px;"></td>
+                        <td data-label=""><button type="button" class="btn btn-danger remove-line" style="padding: 0.25rem 0.5rem;">删</button></td>
                     </tr>
                 </tbody>
             </table>

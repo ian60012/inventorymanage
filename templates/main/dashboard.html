@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="card">
-    <h1>这是你们厂长靠AI生成的库存管理系统</h1>
+    <h1>这是一款由AI生成的库存管理系统</h1>
     <p style="margin-top: 1rem;">当前用户: {{ current_user.username }} ({{ current_user.role }})</p>
 </div>
 
@@ -17,7 +17,7 @@
         {% if current_user.is_manager() %}
         <a href="{{ url_for('admin.inventory_adjust') }}" class="btn">手动调整账面</a>
         <a href="{{ url_for('admin.items_list') }}" class="btn">产品列表</a>
-        <span style="margin: 0 0.25rem; color: #ccc;">|</span>
+        <span class="desktop-only" style="margin: 0 0.25rem; color: #ccc;">|</span>
         <a href="{{ url_for('raw_material.in_out_docs_list') }}" class="btn" style="background-color: #e67e22;">原材料出入库</a>
         <a href="{{ url_for('raw_material.items_list') }}" class="btn" style="background-color: #e67e22;">原材料列表</a>
         {% endif %}
@@ -33,6 +33,7 @@
 <div class="card" style="border-left: 4px solid #e74c3c;">
     <h2>⚠ 成品最低库存预警（{{ low_stock_items|length }} 项）</h2>
     <p style="color: #666; font-size: 0.9rem;">当前账面总包数低于安全库存的品项</p>
+    <div class="table-wrap">
     <table style="margin-top: 1rem;">
         <thead>
             <tr>
@@ -55,6 +56,7 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
     <p style="margin-top: 1rem;">
         <a href="{{ url_for('admin.items_list') }}" class="btn">查看全部产品</a>
     </p>
@@ -65,6 +67,7 @@
 <div class="card" style="border-left: 4px solid #e67e22;">
     <h2>⚠ 原材料库存预警（{{ raw_low_stock_items|length }} 项）</h2>
     <p style="color: #666; font-size: 0.9rem;">当前帐面低于安全库存的原材料</p>
+    <div class="table-wrap">
     <table style="margin-top: 1rem;">
         <thead>
             <tr>
@@ -87,6 +90,7 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
     <p style="margin-top: 1rem;">
         <a href="{{ url_for('raw_material.items_list') }}" class="btn" style="background-color: #e67e22;">查看全部原材料</a>
     </p>
@@ -96,6 +100,7 @@
 <div class="card">
     <h2>最近成品出入库</h2>
     {% if recent_movements %}
+    <div class="table-wrap">
     <table>
         <thead>
             <tr>
@@ -118,6 +123,7 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
     <a href="{{ url_for('admin.movements') }}" class="btn" style="margin-top: 0.5rem;">查看全部流水</a>
     {% else %}
     <p style="color: #666;">暂无流水记录。</p>
@@ -128,6 +134,7 @@
 {% if recent_raw_movements %}
 <div class="card">
     <h2>最近原材料出入库</h2>
+    <div class="table-wrap">
     <table>
         <thead>
             <tr>
@@ -150,6 +157,7 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
     <a href="{{ url_for('raw_material.movements') }}" class="btn" style="margin-top: 0.5rem; background-color: #e67e22;">查看原材料全部流水</a>
 </div>
 {% endif %}
@@ -157,6 +165,7 @@
 <div class="card">
     <h2>最近盘点计划</h2>
     {% if recent_stocktakes %}
+    <div class="table-wrap">
     <table>
         <thead>
             <tr>
@@ -179,6 +188,7 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
     <a href="{{ url_for('admin.stocktakes_list') }}" class="btn" style="margin-top: 0.5rem;">查看全部盘点</a>
     {% else %}
     <p style="color: #666;">暂无盘点计划。</p>
