@@ -44,6 +44,7 @@
 
 <div class="card">
     <h2>最近流水</h2>
+    <div class="table-wrap">
     <table>
         <thead>
             <tr>
@@ -78,6 +79,7 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
     {% if movements_page.pages > 1 %}
     <div class="pagination" style="margin-top: 1rem;">
         {% if movements_page.has_prev %}

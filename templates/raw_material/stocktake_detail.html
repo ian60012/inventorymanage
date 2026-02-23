@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="card">
-    <div style="display: flex; justify-content: space-between; align-items: center;">
+    <div class="flex-header" style="display: flex; justify-content: space-between; align-items: center;">
         <div>
             <h1>{{ plan.name }}</h1>
             <p style="color: #666; margin-top: 0.5rem;">
@@ -22,7 +22,7 @@
                 {% endif %}
             </p>
         </div>
-        <div>
+        <div class="btn-row">
             {% if plan.status == 'completed' and current_user.is_manager() %}
             <form method="POST" action="{{ url_for('raw_material.apply_stocktake', plan_id=plan.id) }}" style="display: inline;">
                 <button type="submit" class="btn" style="background-color: #8e44ad; color: #fff;"
@@ -32,9 +32,9 @@
             </form>
             {% endif %}
             {% if plan.status != 'applied' %}
-            <a href="{{ url_for('raw_material.add_stocktake_lines', plan_id=plan.id) }}" class="btn" style="margin-left: 0.5rem;">添加盘点行</a>
+            <a href="{{ url_for('raw_material.add_stocktake_lines', plan_id=plan.id) }}" class="btn">添加盘点行</a>
             {% endif %}
-            <a href="{{ url_for('raw_material.stocktakes_list') }}" class="btn" style="margin-left: 0.5rem;">返回列表</a>
+            <a href="{{ url_for('raw_material.stocktakes_list') }}" class="btn">返回列表</a>
         </div>
     </div>
 
@@ -74,7 +74,7 @@
         {% endif %}
 
         <div style="overflow-x: auto;">
-            <table>
+            <table class="stocktake-table">
                 <thead>
                     <tr>
                         <th>物料编码</th>
@@ -90,12 +90,12 @@
                 <tbody>
                     {% for line in lines %}
                     <tr>
-                        <td>{{ line.item.item_code }}</td>
-                        <td>{{ line.item.name }}</td>
-                        <td>{{ line.item.spec or '-' }}</td>
-                        <td>{{ line.item.unit }}</td>
-                        <td>{{ line.book_qty }}</td>
-                        <td>
+                        <td data-label="物料编码">{{ line.item.item_code }}</td>
+                        <td data-label="物料名称">{{ line.item.name }}</td>
+                        <td data-label="规格">{{ line.item.spec or '-' }}</td>
+                        <td data-label="单位">{{ line.item.unit }}</td>
+                        <td data-label="帐面数量">{{ line.book_qty }}</td>
+                        <td data-label="盘点数量">
                             <input type="number" step="any"
                                    name="counted_{{ line.id }}"
                                    value="{{ line.counted_qty|default(0, true) }}"
@@ -103,7 +103,7 @@
                                    min="0"
                                    {% if plan.status == 'applied' %}readonly{% endif %}>
                         </td>
-                        <td>
+                        <td data-label="差异">
                             {% set diff = (line.counted_qty or 0) - line.book_qty %}
                             {% if diff != 0 %}
                                 <span style="color: {% if diff < 0 %}#e74c3c{% else %}#27ae60{% endif %};">
@@ -113,7 +113,7 @@
                                 <span style="color: #27ae60;">&#10003;</span>
                             {% endif %}
                         </td>
-                        <td>
+                        <td data-label="备注">
                             <input type="text"
                                    name="notes_{{ line.id }}"
                                    value="{{ line.notes or '' }}"
@@ -155,7 +155,7 @@
     </div>
 
     {% if apply_record.adjustments %}
-    <div style="overflow-x: auto; margin-top: 1rem;">
+    <div class="table-wrap" style="overflow-x: auto; margin-top: 1rem;">
         <table>
             <thead>
                 <tr>
@@ -170,12 +170,12 @@
             <tbody>
                 {% for adj in apply_record.adjustments %}
                 <tr>
-                    <td>{{ adj.item_code }}</td>
-                    <td>{{ adj.item_name }}</td>
-                    <td>{{ adj.unit }}</td>
-                    <td>{{ adj.before_qty }}</td>
-                    <td>{{ adj.after_qty }}</td>
-                    <td style="color: {% if adj.delta < 0 %}#e74c3c{% elif adj.delta > 0 %}#27ae60{% else %}inherit{% endif %};">
+                    <td data-label="物料編碼">{{ adj.item_code }}</td>
+                    <td data-label="名稱">{{ adj.item_name }}</td>
+                    <td data-label="單位">{{ adj.unit }}</td>
+                    <td data-label="套用前數量">{{ adj.before_qty }}</td>
+                    <td data-label="套用後數量">{{ adj.after_qty }}</td>
+                    <td data-label="差異" style="color: {% if adj.delta < 0 %}#e74c3c{% elif adj.delta > 0 %}#27ae60{% else %}inherit{% endif %};">
                         {{ '%+.2f'|format(adj.delta) }}
                     </td>
                 </tr>

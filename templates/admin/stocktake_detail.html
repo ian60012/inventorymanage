@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="card">
-    <div style="display: flex; justify-content: space-between; align-items: center;">
+    <div class="flex-header" style="display: flex; justify-content: space-between; align-items: center;">
         <div>
             <h1>{{ plan.name }}</h1>
             <p style="color: #666; margin-top: 0.5rem;">
@@ -22,20 +22,20 @@
                 {% endif %}
             </p>
         </div>
-        <div>
+        <div class="btn-row">
             <a href="{{ url_for('admin.export_stocktake', plan_id=plan.id) }}" class="btn btn-success">导出Excel</a>
             {% if plan.status == 'completed' and current_user.is_manager() %}
             <form method="POST" action="{{ url_for('admin.apply_stocktake', plan_id=plan.id) }}" style="display: inline;">
-                <button type="submit" class="btn" style="margin-left: 0.5rem; background-color: #8e44ad; color: #fff;"
+                <button type="submit" class="btn" style="background-color: #8e44ad; color: #fff;"
                         onclick="return confirm('確定要將盤點結果套用到庫存嗎？此操作會修改庫區帳面數量，不可撤銷！')">
                     套用庫存
                 </button>
             </form>
             {% endif %}
             {% if plan.status != 'applied' %}
-            <a href="{{ url_for('admin.add_stocktake_lines', plan_id=plan.id) }}" class="btn" style="margin-left: 0.5rem;">添加盘点行</a>
+            <a href="{{ url_for('admin.add_stocktake_lines', plan_id=plan.id) }}" class="btn">添加盘点行</a>
             {% endif %}
-            <a href="{{ url_for('admin.stocktakes_list') }}" class="btn" style="margin-left: 0.5rem;">返回列表</a>
+            <a href="{{ url_for('admin.stocktakes_list') }}" class="btn">返回列表</a>
         </div>
     </div>
 
@@ -81,7 +81,7 @@
         {% endif %}
 
         <div style="overflow-x: auto;">
-            <table>
+            <table class="stocktake-table">
                 <thead>
                     <tr>
                         <th>库区</th>
@@ -100,14 +100,14 @@
                 <tbody>
                     {% for line in lines %}
                     <tr>
-                        <td>{{ line.location.name }}</td>
-                        <td>{{ line.item.item_code }}</td>
-                        <td>{{ line.item.name }}</td>
-                        <td>{{ line.item.spec or '-' }}</td>
-                        <td>{{ line.item.pack_info or '-' }}</td>
-                        <td>{{ line.book_qty_case }}</td>
-                        <td>{{ line.book_qty_inner }}</td>
-                        <td>
+                        <td data-label="库区">{{ line.location.name }}</td>
+                        <td data-label="物料编码">{{ line.item.item_code }}</td>
+                        <td data-label="物料名称">{{ line.item.name }}</td>
+                        <td data-label="规格">{{ line.item.spec or '-' }}</td>
+                        <td data-label="箱规">{{ line.item.pack_info or '-' }}</td>
+                        <td data-label="账面箱数">{{ line.book_qty_case }}</td>
+                        <td data-label="账面包数">{{ line.book_qty_inner }}</td>
+                        <td data-label="盘点箱数">
                             <input type="number"
                                    name="counted_case_{{ line.id }}"
                                    value="{{ line.counted_qty_case|default(0, true) }}"
@@ -115,7 +115,7 @@
                                    min="0"
                                    {% if plan.status == 'applied' %}readonly{% endif %}>
                         </td>
-                        <td>
+                        <td data-label="盘面包数">
                             <input type="number"
                                    name="counted_inner_{{ line.id }}"
                                    value="{{ line.counted_qty_inner|default(0, true) }}"
@@ -123,7 +123,7 @@
                                    min="0"
                                    {% if plan.status == 'applied' %}readonly{% endif %}>
                         </td>
-                        <td>
+                        <td data-label="差异">
                             {% set diff_case = (line.counted_qty_case or 0) - line.book_qty_case %}
                             {% set diff_inner = (line.counted_qty_inner or 0) - line.book_qty_inner %}
                             {% if diff_case != 0 or diff_inner != 0 %}
@@ -134,7 +134,7 @@
                                 <span style="color: #27ae60;">✓</span>
                             {% endif %}
                         </td>
-                        <td>
+                        <td data-label="备注">
                             <input type="text"
                                    name="notes_{{ line.id }}"
                                    value="{{ line.notes or '' }}"
@@ -176,7 +176,7 @@
     </div>
 
     {% if apply_record.adjustments %}
-    <div style="overflow-x: auto; margin-top: 1rem;">
+    <div class="table-wrap" style="overflow-x: auto; margin-top: 1rem;">
         <table>
             <thead>
                 <tr>

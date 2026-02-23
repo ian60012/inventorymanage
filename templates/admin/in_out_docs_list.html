@@ -7,13 +7,14 @@
     <h1>出入库单</h1>
     <p style="margin-top: 1rem; color: #666;">按库区、单号、日期、产品、建立人筛选；支持导出。</p>
     
-    <div style="margin-top: 1rem;">
+    <div class="btn-row" style="margin-top: 1rem;">
         <a href="{{ url_for('admin.in_out_doc_new_in') }}" class="btn btn-success">新建入库单</a>
-        <a href="{{ url_for('admin.in_out_doc_new_out') }}" class="btn" style="margin-left: 0.5rem;">新建出库单</a>
-        <a href="{{ url_for('admin.export_in_out_docs') }}" class="btn" style="margin-left: 0.5rem;">导出明细</a>
+        <a href="{{ url_for('admin.in_out_doc_new_out') }}" class="btn">新建出库单</a>
+        <a href="{{ url_for('admin.export_in_out_docs') }}" class="btn">导出明细</a>
     </div>
-    
-    <form method="GET" action="{{ url_for('admin.in_out_docs_list') }}" style="margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end;">
+
+    <button type="button" class="btn filter-toggle" onclick="this.nextElementSibling.classList.toggle('collapsed')">筛选条件 ▼</button>
+    <form class="filter-form" method="GET" action="{{ url_for('admin.in_out_docs_list') }}" style="margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end;">
         <div class="form-group" style="margin-bottom: 0;">
             <label>类型</label>
             <select name="doc_type" style="width: auto;">
@@ -67,6 +68,7 @@
 
 <div class="card">
     <h2>单据统计 (第 {{ docs_page.page }} / {{ docs_page.pages }} 页)</h2>
+    <div class="table-wrap">
     <table>
         <thead>
             <tr>
@@ -101,6 +103,7 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
     {% if docs_page.pages > 1 %}
     <div class="pagination" style="margin-top: 1rem;">
         {% if docs_page.has_prev %}
