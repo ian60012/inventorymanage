@@ -1,4 +1,4 @@
-from flask import Flask
+from flask import Flask, jsonify, request
 from config import Config, APP_VERSION
 from pathlib import Path
 from extensions import db, login_manager
@@ -31,6 +31,15 @@ login_manager.init_app(app)
 login_manager.login_view = 'auth.login'
 login_manager.login_message = '请先登录'
 
+
+@login_manager.unauthorized_handler
+def _unauthorized():
+    if request.path.startswith('/api/'):
+        return jsonify({'error': {'code': 'unauthorized', 'message': '请先登录'}}), 401
+    from flask import flash, redirect, url_for
+    flash(login_manager.login_message, 'error')
+    return redirect(url_for('auth.login', next=request.url))
+
 # Import models (must be after db initialization)
 from models import (
     Item, ItemInventory, ItemZoneInventory, StockMovement,
@@ -46,7 +55,7 @@ def load_user(user_id):
     return User.query.get(int(user_id))
 
 # Import routes
-from routes import main, admin, auth, raw_material, sku_tags
+from routes import main, admin, auth, raw_material, sku_tags, api
 
 # Register blueprints
 app.register_blueprint(main.bp)
@@ -54,6 +63,21 @@ app.register_blueprint(admin.bp, url_prefix='/admin')
 app.register_blueprint(auth.bp, url_prefix='/auth')
 app.register_blueprint(raw_material.bp, url_prefix='/admin/raw-materials')
 app.register_blueprint(sku_tags.bp, url_prefix='/admin/sku-tags')
+app.register_blueprint(api.bp, url_prefix='/api/v1')
+
+
+@app.errorhandler(404)
+def _not_found(e):
+    if request.path.startswith('/api/'):
+        return jsonify({'error': {'code': 'not_found', 'message': '资源不存在'}}), 404
+    return e.get_response()
+
+
+@app.errorhandler(405)
+def _method_not_allowed(e):
+    if request.path.startswith('/api/'):
+        return jsonify({'error': {'code': 'method_not_allowed', 'message': '方法不允许'}}), 405
+    return e.get_response()
 
 # Register Jinja2 filters for timezone conversion
 from utils.timezone_utils import format_datetime_melbourne

@@ -24,6 +24,14 @@
             </select>
         </div>
         <div class="form-group" style="margin-bottom: 0;">
+            <label>状态</label>
+            <select name="status" style="width: auto;">
+                <option value="">全部</option>
+                <option value="draft" {% if status == 'draft' %}selected{% endif %}>草稿</option>
+                <option value="posted" {% if status == 'posted' %}selected{% endif %}>已过账</option>
+            </select>
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
             <label>单号</label>
             <input type="text" name="doc_no" value="{{ doc_no or '' }}" placeholder="单号" style="width: 140px;">
         </div>
@@ -75,6 +83,7 @@
             <tr>
                 <th>单号</th>
                 <th>类型</th>
+                <th>状态</th>
                 <th>日期</th>
                 <th>库区</th>
                 <th>INVOICE</th>
@@ -89,6 +98,7 @@
             <tr>
                 <td>{{ doc.doc_no }}</td>
                 <td>{% if doc.doc_type == 'in' %}<span class="status-chip status-chip-success">入库</span>{% else %}<span class="status-chip">出库</span>{% endif %}</td>
+                <td>{% if doc.is_draft() %}<span class="status-chip status-chip-warning">草稿</span>{% else %}<span class="status-chip status-chip-success">已过账</span>{% endif %}</td>
                 <td>{{ doc.doc_date.strftime('%Y-%m-%d') if doc.doc_date else '-' }}</td>
                 <td>{{ doc.location.name if doc.location else '-' }}</td>
                 <td>{{ doc.invoice_number or '-' }}</td>
@@ -99,7 +109,7 @@
             </tr>
             {% else %}
             <tr>
-                <td colspan="9" style="text-align: center; padding: 2rem;">暂无单据</td>
+                <td colspan="10" style="text-align: center; padding: 2rem;">暂无单据</td>
             </tr>
             {% endfor %}
         </tbody>
@@ -108,11 +118,11 @@
     {% if docs_page.pages > 1 %}
     <div class="pagination" style="margin-top: 1rem;">
         {% if docs_page.has_prev %}
-            <a href="{{ url_for('admin.in_out_docs_list', page=docs_page.prev_num, doc_type=doc_type, doc_no=doc_no, date_from=date_from, date_to=date_to, location_id=location_id, created_by_id=created_by_id, item_id=item_id) }}">上一页</a>
+            <a href="{{ url_for('admin.in_out_docs_list', page=docs_page.prev_num, doc_type=doc_type, status=status, doc_no=doc_no, date_from=date_from, date_to=date_to, location_id=location_id, created_by_id=created_by_id, item_id=item_id) }}">上一页</a>
         {% endif %}
         <span style="padding: 0.5rem 1rem;">第 {{ docs_page.page }} / {{ docs_page.pages }} 页</span>
         {% if docs_page.has_next %}
-            <a href="{{ url_for('admin.in_out_docs_list', page=docs_page.next_num, doc_type=doc_type, doc_no=doc_no, date_from=date_from, date_to=date_to, location_id=location_id, created_by_id=created_by_id, item_id=item_id) }}">下一页</a>
+            <a href="{{ url_for('admin.in_out_docs_list', page=docs_page.next_num, doc_type=doc_type, status=status, doc_no=doc_no, date_from=date_from, date_to=date_to, location_id=location_id, created_by_id=created_by_id, item_id=item_id) }}">下一页</a>
         {% endif %}
     </div>
     {% endif %}

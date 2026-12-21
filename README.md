@@ -12,7 +12,9 @@
 6. **手动调整账面**：支持将产品账面直接设为指定值并记录调整流水，便于盘点后以实盘更新账面
 7. **盘点计划**：新建/添加盘点行时账面从当前系统账面带入；记录实盘与差异（不自动改账面，需调整时使用「手动调整账面」）
 8. **仪表板**：最低库存预警列表、最近出入库流水、最近盘点计划、快捷操作入口
-9. **Docker 部署**：见 [README_DOCKER.md](README_DOCKER.md)
+9. **出入库草稿**：成品与原材料出入库单可先保存为草稿（不改库存），再编辑、删除或确认过账
+10. **JSON API**：`/api/v1` 提供登录与出入库单接口，详见 [docs/api.md](docs/api.md)
+11. **Docker 部署**：见 [README_DOCKER.md](README_DOCKER.md)
 
 ## 安装步骤
 
@@ -67,7 +69,8 @@ inventorymanage/
 │   ├── __init__.py
 │   ├── main.py           # 主路由
 │   ├── admin.py          # 管理员路由
-│   └── auth.py           # 认证路由
+│   ├── auth.py           # 认证路由
+│   └── api.py            # JSON API
 ├── utils/                 # 工具模块
 │   ├── __init__.py
 │   ├── excel_importer.py  # Excel 导入

@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 # 版本号：部署后若页面显示此版本，说明新代码已生效（含出入库、最低库存预警、仪表板等）
-APP_VERSION = '3.4'
+APP_VERSION = '3.5'
 
 class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY') or 'dev-secret-key-change-in-production'

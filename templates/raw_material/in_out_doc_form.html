@@ -1,19 +1,28 @@
 {% extends "base.html" %}
 
-{% block title %}{% if doc_type == 'in' %}原材料入库{% else %}原材料出库{% endif %} - 库存管理系统{% endblock %}
+{% block title %}{% if doc %}编辑原材料草稿{% elif doc_type == 'in' %}原材料入库{% else %}原材料出库{% endif %} - 库存管理系统{% endblock %}
 
 {% block content %}
 <div class="card">
-    <h1>{% if doc_type == 'in' %}新建原材料入库单{% else %}新建原材料出库单{% endif %}</h1>
+    <h1>
+        {% if doc %}
+            编辑原材料{% if doc_type == 'in' %}入库{% else %}出库{% endif %}草稿 {{ doc.doc_no }}
+        {% elif doc_type == 'in' %}
+            新建原材料入库单
+        {% else %}
+            新建原材料出库单
+        {% endif %}
+    </h1>
     <p style="margin-top: 1rem; color: #666;">
         {% if doc_type == 'in' %}
         入库单号 = Invoice Number（手动输入）。每行一个原材料+数量+备注。
         {% else %}
         出库单号自动生成（RM-日期-流水号）。每行一个原材料+数量+备注。
         {% endif %}
+        保存草稿不会改库存，提交入账后才会更新账面。
     </p>
 
-    <form method="POST" id="doc-form" style="margin-top: 1.5rem;">
+    <form method="POST" action="{{ form_action }}" id="doc-form" style="margin-top: 1.5rem;">
         <div style="display: flex; flex-wrap: wrap; gap: 1.5rem;">
             <div class="form-group">
                 <label>日期 *</label>
@@ -22,7 +31,7 @@
             {% if doc_type == 'in' %}
             <div class="form-group">
                 <label>Invoice Number（单号） *</label>
-                <input type="text" name="doc_no" required placeholder="输入 Invoice Number">
+                <input type="text" name="doc_no" required placeholder="输入 Invoice Number" value="{{ doc.doc_no if doc else '' }}">
             </div>
             {% else %}
             <div class="form-group">
@@ -32,7 +41,7 @@
             {% endif %}
             <div class="form-group">
                 <label>备注</label>
-                <input type="text" name="notes" placeholder="整单备注（选填）">
+                <input type="text" name="notes" placeholder="整单备注（选填）" value="{{ doc.notes if doc and doc.notes else '' }}">
             </div>
         </div>
 
@@ -48,6 +57,24 @@
                     </tr>
                 </thead>
                 <tbody id="lines-tbody">
+                    {% set existing_lines = doc.lines if doc else [] %}
+                    {% if existing_lines %}
+                        {% for line in existing_lines %}
+                        <tr class="line-row">
+                            <td data-label="原材料">
+                                <select name="item_id_{{ loop.index0 }}" class="line-item" data-product-picker aria-label="第 {{ loop.index }} 行原材料">
+                                    <option value="">请选择</option>
+                                    {% for it in items %}
+                                    <option value="{{ it.id }}" {% if line.item_id == it.id %}selected{% endif %}>{{ it.item_code }} - {{ it.name }} ({{ it.unit }})</option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                            <td data-label="数量"><input type="number" step="any" name="quantity_{{ loop.index0 }}" value="{{ line.quantity }}" min="0" style="width: 100px;"></td>
+                            <td data-label="备注"><input type="text" name="notes_{{ loop.index0 }}" placeholder="备注" value="{{ line.notes or '' }}" style="width: 150px;"></td>
+                            <td data-label=""><button type="button" class="btn btn-danger remove-line" style="padding: 0.25rem 0.5rem;">删</button></td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
                     <tr class="line-row">
                         <td data-label="原材料">
                             <select name="item_id_0" class="line-item" data-product-picker aria-label="第 1 行原材料">
@@ -61,14 +88,18 @@
                         <td data-label="备注"><input type="text" name="notes_0" placeholder="备注" style="width: 150px;"></td>
                         <td data-label=""><button type="button" class="btn btn-danger remove-line" style="padding: 0.25rem 0.5rem;">删</button></td>
                     </tr>
+                    {% endif %}
                 </tbody>
             </table>
         </div>
         <button type="button" id="add-line" class="btn" style="margin-top: 0.5rem;">添加一行</button>
 
-        <div style="margin-top: 2rem;">
-            <button type="submit" class="btn btn-success">保存</button>
-            <a href="{{ url_for('raw_material.in_out_docs_list') }}" class="btn" style="margin-left: 1rem;">取消</a>
+        <div style="margin-top: 2rem; display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center;">
+            <button type="submit" class="btn btn-secondary" name="submit_action" value="draft">保存草稿</button>
+            {% if not doc %}
+            <button type="submit" class="btn btn-success" name="submit_action" value="post">提交入账</button>
+            {% endif %}
+            <a href="{{ url_for('raw_material.in_out_docs_list') if not doc else url_for('raw_material.in_out_doc_detail', doc_id=doc.id) }}" class="btn">取消</a>
         </div>
     </form>
 </div>
@@ -77,7 +108,7 @@
 (function() {
     var tbody = document.getElementById('lines-tbody');
     if (!tbody) return;
-    var lineIndex = 1;
+    var lineIndex = tbody.querySelectorAll('.line-row').length;
     var firstRow = tbody.querySelector('.line-row');
     if (!firstRow) return;
     var rowTemplate = firstRow.cloneNode(true);
