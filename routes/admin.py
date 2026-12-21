@@ -18,10 +18,14 @@ from utils.stocktake_exporter import export_stocktake_to_excel
 from utils.sku_tags import apply_sku_tag_filter, sku_tag_choices, sku_tag_id_from_query
 from utils.inventory_helpers import (
     get_or_create_item_inventory, get_or_create_zone_inventory,
-    apply_movement, apply_movement_zone, apply_transfer,
+    apply_movement, apply_transfer,
     sync_item_inventory_from_zones,
     next_inbound_doc_no,
-    InsufficientStockError,
+)
+from utils.in_out_doc_service import (
+    InOutDocError,
+    create_fg_doc, update_fg_draft, delete_fg_draft, post_fg_doc,
+    parse_fg_lines_from_form, query_fg_docs,
 )
 from pathlib import Path
 import os
@@ -401,36 +405,28 @@ def movements():
 @bp.route('/in-out-docs')
 @manager_required
 def in_out_docs_list():
-    """出入库单列表，支持按单号、日期、库区、产品、建立人、类型筛选"""
-    q = InOutDoc.query
+    """出入库单列表，支持按单号、日期、库区、产品、建立人、类型、状态筛选"""
     doc_type = request.args.get('doc_type')
-    if doc_type in ('in', 'out'):
-        q = q.filter(InOutDoc.doc_type == doc_type)
     doc_no = request.args.get('doc_no', '').strip()
-    if doc_no:
-        q = q.filter(InOutDoc.doc_no.ilike(f'%{doc_no}%'))
     date_from = request.args.get('date_from')
-    if date_from:
-        try:
-            q = q.filter(InOutDoc.doc_date >= datetime.strptime(date_from, '%Y-%m-%d').date())
-        except ValueError:
-            pass
     date_to = request.args.get('date_to')
-    if date_to:
-        try:
-            q = q.filter(InOutDoc.doc_date <= datetime.strptime(date_to, '%Y-%m-%d').date())
-        except ValueError:
-            pass
     location_id = request.args.get('location_id', type=int)
-    if location_id:
-        q = q.filter(InOutDoc.location_id == location_id)
     created_by_id = request.args.get('created_by_id', type=int)
-    if created_by_id:
-        q = q.filter(InOutDoc.created_by_id == created_by_id)
     item_id = request.args.get('item_id', type=int)
-    if item_id:
-        q = q.join(InOutLine).filter(InOutLine.item_id == item_id).distinct()
-    q = q.order_by(InOutDoc.created_at.desc())
+    status = request.args.get('status', '').strip()
+    try:
+        q = query_fg_docs(
+            status=status or None,
+            doc_type=doc_type,
+            doc_no=doc_no or None,
+            date_from=date_from or None,
+            date_to=date_to or None,
+            location_id=location_id,
+            created_by_id=created_by_id,
+            item_id=item_id,
+        )
+    except InOutDocError:
+        q = InOutDoc.query.order_by(InOutDoc.created_at.desc())
     page = request.args.get('page', 1, type=int)
     per_page = 20
     docs_page = q.paginate(page=page, per_page=per_page, error_out=False)
@@ -450,6 +446,7 @@ def in_out_docs_list():
         location_id=location_id,
         created_by_id=created_by_id,
         item_id=item_id,
+        status=status,
         sku_tags=sku_tag_choices(),
     )
 
@@ -461,63 +458,38 @@ def in_out_doc_new_in():
     default_zone = Location.query.filter_by(name='HQ Freezer').first() or (locations[0] if locations else None)
     items = Item.query.filter_by(is_active=True).options(selectinload(Item.sku_tags)).order_by(Item.item_code).all()
     if request.method == 'POST':
-        location_id = request.form.get('location_id', type=int)
-        doc_date_str = request.form.get('doc_date')
-        invoice_number = (request.form.get('invoice_number') or '').strip() or None
-        if not location_id or not doc_date_str:
-            flash('请选择库区并填写日期', 'error')
-            return redirect(url_for('admin.in_out_doc_new_in'))
+        as_draft = request.form.get('submit_action') == 'draft'
         try:
-            doc_date = datetime.strptime(doc_date_str, '%Y-%m-%d').date()
-        except ValueError:
-            flash('日期格式错误', 'error')
+            lines = parse_fg_lines_from_form(request.form)
+            doc = create_fg_doc(
+                doc_type='in',
+                location_id=request.form.get('location_id', type=int),
+                doc_date=request.form.get('doc_date'),
+                invoice_number=request.form.get('invoice_number'),
+                lines=lines,
+                user_id=current_user.id,
+                as_draft=as_draft,
+            )
+        except InOutDocError as e:
+            flash(e.message, 'error')
             return redirect(url_for('admin.in_out_doc_new_in'))
-        doc_no = next_inbound_doc_no(doc_date)
-        if InOutDoc.query.filter_by(doc_no=doc_no).first():
-            flash('当日入库单号冲突，请重试', 'error')
-            return redirect(url_for('admin.in_out_doc_new_in'))
-        doc = InOutDoc(
-            doc_no=doc_no,
-            doc_type='in',
-            location_id=location_id,
-            doc_date=doc_date,
-            invoice_number=invoice_number,
-            created_by_id=current_user.id,
-        )
-        db.session.add(doc)
-        db.session.flush()
-        # 解析多行：item_id_1, qty_case_1, qty_inner_1, notes_1 ...
-        line_count = 0
-        for key in request.form:
-            if key.startswith('item_id_') and request.form.get(key, type=int):
-                idx = key.replace('item_id_', '')
-                item_id = request.form.get(f'item_id_{idx}', type=int)
-                qty_case = request.form.get(f'qty_case_{idx}', type=int) or 0
-                qty_inner = request.form.get(f'qty_inner_{idx}', type=int) or 0
-                notes = (request.form.get(f'notes_{idx}') or '').strip() or None
-                if item_id and (qty_case != 0 or qty_inner != 0):
-                    line = InOutLine(doc_id=doc.id, item_id=item_id, qty_case=qty_case, qty_inner=qty_inner, notes=notes)
-                    db.session.add(line)
-                    apply_movement_zone(item_id, location_id, 'in', qty_case, qty_inner,
-                                        user_id=current_user.id, notes=notes, in_out_doc_id=doc.id)
-                    line_count += 1
-        if line_count == 0:
-            db.session.rollback()
-            flash('请至少添加一行有效明细（产品+数量）', 'error')
-            return redirect(url_for('admin.in_out_doc_new_in'))
-        db.session.commit()
-        flash(f'入库单 {doc_no} 已保存，共 {line_count} 行', 'success')
+        if as_draft:
+            flash(f'入库单 {doc.doc_no} 已保存为草稿，共 {len(doc.lines)} 行（尚未入账）', 'success')
+        else:
+            flash(f'入库单 {doc.doc_no} 已提交入账，共 {len(doc.lines)} 行', 'success')
         return redirect(url_for('admin.in_out_doc_detail', doc_id=doc.id))
     today = date.today().isoformat()
     return render_template(
         'admin/in_out_doc_form.html',
         doc_type='in',
+        doc=None,
         doc_no_preview=next_inbound_doc_no(date.today()),
         locations=locations,
         default_location_id=default_zone.id if default_zone else None,
         items=items,
         sku_tags=sku_tag_choices(),
         today=today,
+        form_action=url_for('admin.in_out_doc_new_in'),
     )
 
 @bp.route('/in-out-docs/out/new', methods=['GET', 'POST'])
@@ -528,66 +500,38 @@ def in_out_doc_new_out():
     default_zone = Location.query.filter_by(name='HQ Freezer').first() or (locations[0] if locations else None)
     items = Item.query.filter_by(is_active=True).options(selectinload(Item.sku_tags)).order_by(Item.item_code).all()
     if request.method == 'POST':
-        doc_no = (request.form.get('doc_no') or '').strip()
-        location_id = request.form.get('location_id', type=int)
-        doc_date_str = request.form.get('doc_date')
-        if not doc_no or not location_id or not doc_date_str:
-            flash('请填写出库单号、选择库区并填写日期', 'error')
-            return redirect(url_for('admin.in_out_doc_new_out'))
-        if InOutDoc.query.filter_by(doc_no=doc_no).first():
-            flash(f'单号「{doc_no}」已存在', 'error')
-            return redirect(url_for('admin.in_out_doc_new_out'))
+        as_draft = request.form.get('submit_action') == 'draft'
         try:
-            doc_date = datetime.strptime(doc_date_str, '%Y-%m-%d').date()
-        except ValueError:
-            flash('日期格式错误', 'error')
+            lines = parse_fg_lines_from_form(request.form)
+            doc = create_fg_doc(
+                doc_type='out',
+                location_id=request.form.get('location_id', type=int),
+                doc_date=request.form.get('doc_date'),
+                doc_no=request.form.get('doc_no'),
+                lines=lines,
+                user_id=current_user.id,
+                as_draft=as_draft,
+            )
+        except InOutDocError as e:
+            flash(e.message, 'error')
             return redirect(url_for('admin.in_out_doc_new_out'))
-        doc = InOutDoc(
-            doc_no=doc_no,
-            doc_type='out',
-            location_id=location_id,
-            doc_date=doc_date,
-            invoice_number=doc_no,
-            created_by_id=current_user.id,
-        )
-        db.session.add(doc)
-        db.session.flush()
-        line_count = 0
-        for key in request.form:
-            if key.startswith('item_id_') and request.form.get(key, type=int):
-                idx = key.replace('item_id_', '')
-                item_id = request.form.get(f'item_id_{idx}', type=int)
-                qty_case = request.form.get(f'qty_case_{idx}', type=int) or 0
-                qty_inner = request.form.get(f'qty_inner_{idx}', type=int) or 0
-                notes = (request.form.get(f'notes_{idx}') or '').strip() or None
-                if item_id and (qty_case != 0 or qty_inner != 0):
-                    line = InOutLine(doc_id=doc.id, item_id=item_id, qty_case=qty_case, qty_inner=qty_inner, notes=notes)
-                    db.session.add(line)
-                    try:
-                        apply_movement_zone(item_id, location_id, 'out', qty_case, qty_inner,
-                                            user_id=current_user.id, notes=notes, in_out_doc_id=doc.id)
-                    except InsufficientStockError as e:
-                        db.session.rollback()
-                        flash(str(e), 'error')
-                        return redirect(url_for('admin.in_out_doc_new_out'))
-                    line_count += 1
-        if line_count == 0:
-            db.session.rollback()
-            flash('请至少添加一行有效明细', 'error')
-            return redirect(url_for('admin.in_out_doc_new_out'))
-        db.session.commit()
-        flash(f'出库单 {doc.doc_no} 已保存，共 {line_count} 行', 'success')
+        if as_draft:
+            flash(f'出库单 {doc.doc_no} 已保存为草稿，共 {len(doc.lines)} 行（尚未扣账）', 'success')
+        else:
+            flash(f'出库单 {doc.doc_no} 已提交入账，共 {len(doc.lines)} 行', 'success')
         return redirect(url_for('admin.in_out_doc_detail', doc_id=doc.id))
     today = date.today().isoformat()
     return render_template(
         'admin/in_out_doc_form.html',
         doc_type='out',
+        doc=None,
         doc_no_preview=None,
         locations=locations,
         default_location_id=None,  # 出库单库区默认空置，避免误选
         items=items,
         sku_tags=sku_tag_choices(),
         today=today,
+        form_action=url_for('admin.in_out_doc_new_out'),
     )
 
 @bp.route('/in-out-docs/<int:doc_id>')
@@ -596,6 +540,73 @@ def in_out_doc_detail(doc_id):
     """出入库单详情"""
     doc = InOutDoc.query.get_or_404(doc_id)
     return render_template('admin/in_out_doc_detail.html', doc=doc)
+
+
+@bp.route('/in-out-docs/<int:doc_id>/edit', methods=['GET', 'POST'])
+@manager_required
+def in_out_doc_edit(doc_id):
+    """编辑草稿出入库单（已过账单据不可改）"""
+    doc = InOutDoc.query.get_or_404(doc_id)
+    if not doc.is_draft():
+        flash('已过账单据不可编辑', 'error')
+        return redirect(url_for('admin.in_out_doc_detail', doc_id=doc.id))
+    locations = Location.query.filter_by(is_active=True).order_by(Location.name).all()
+    items = Item.query.filter_by(is_active=True).options(selectinload(Item.sku_tags)).order_by(Item.item_code).all()
+    if request.method == 'POST':
+        try:
+            lines = parse_fg_lines_from_form(request.form)
+            update_fg_draft(
+                doc.id,
+                location_id=request.form.get('location_id', type=int),
+                doc_date=request.form.get('doc_date'),
+                invoice_number=request.form.get('invoice_number'),
+                doc_no=request.form.get('doc_no'),
+                lines=lines,
+                user_id=current_user.id,
+            )
+        except InOutDocError as e:
+            flash(e.message, 'error')
+            return redirect(url_for('admin.in_out_doc_edit', doc_id=doc.id))
+        flash(f'草稿 {doc.doc_no} 已更新', 'success')
+        return redirect(url_for('admin.in_out_doc_detail', doc_id=doc.id))
+    return render_template(
+        'admin/in_out_doc_form.html',
+        doc_type=doc.doc_type,
+        doc=doc,
+        doc_no_preview=doc.doc_no,
+        locations=locations,
+        default_location_id=doc.location_id,
+        items=items,
+        sku_tags=sku_tag_choices(),
+        today=doc.doc_date.isoformat() if doc.doc_date else date.today().isoformat(),
+        form_action=url_for('admin.in_out_doc_edit', doc_id=doc.id),
+    )
+
+
+@bp.route('/in-out-docs/<int:doc_id>/post', methods=['POST'])
+@manager_required
+def in_out_doc_post(doc_id):
+    """将草稿过账：执行与直接提交相同的库存校验与账面更新"""
+    try:
+        doc = post_fg_doc(doc_id, current_user.id)
+    except InOutDocError as e:
+        flash(e.message, 'error')
+        return redirect(url_for('admin.in_out_doc_detail', doc_id=doc_id))
+    flash(f'单据 {doc.doc_no} 已确认过账', 'success')
+    return redirect(url_for('admin.in_out_doc_detail', doc_id=doc.id))
+
+
+@bp.route('/in-out-docs/<int:doc_id>/delete', methods=['POST'])
+@manager_required
+def in_out_doc_delete(doc_id):
+    """删除草稿出入库单（已过账不可删）"""
+    try:
+        delete_fg_draft(doc_id)
+    except InOutDocError as e:
+        flash(e.message, 'error')
+        return redirect(url_for('admin.in_out_doc_detail', doc_id=doc_id))
+    flash('草稿已删除', 'success')
+    return redirect(url_for('admin.in_out_docs_list'))
 
 # ========== 挪库 ==========
 
@@ -694,7 +705,7 @@ def _export_in_out_docs_excel():
     wb = Workbook()
     ws = wb.active
     ws.title = '出入库单明细'
-    headers = ['单号', '类型', '日期', '库区', 'INVOICE', '建立人', '建立时间', '产品编码', '产品名称', '箱数', '包数', '备注']
+    headers = ['单号', '类型', '状态', '日期', '库区', 'INVOICE', '建立人', '建立时间', '产品编码', '产品名称', '箱数', '包数', '备注']
     for col, h in enumerate(headers, 1):
         ws.cell(row=1, column=col, value=h)
     row = 2
@@ -702,16 +713,17 @@ def _export_in_out_docs_excel():
         for line in doc.lines:
             ws.cell(row=row, column=1, value=doc.doc_no)
             ws.cell(row=row, column=2, value='入库' if doc.doc_type == 'in' else '出库')
-            ws.cell(row=row, column=3, value=doc.doc_date.isoformat() if doc.doc_date else '')
-            ws.cell(row=row, column=4, value=doc.location.name if doc.location else '')
-            ws.cell(row=row, column=5, value=doc.invoice_number or '')
-            ws.cell(row=row, column=6, value=doc.created_by.username if doc.created_by else '')
-            ws.cell(row=row, column=7, value=format_datetime_melbourne(doc.created_at) if doc.created_at else '')
-            ws.cell(row=row, column=8, value=line.item.item_code if line.item else '')
-            ws.cell(row=row, column=9, value=line.item.name if line.item else '')
-            ws.cell(row=row, column=10, value=line.qty_case)
-            ws.cell(row=row, column=11, value=line.qty_inner)
-            ws.cell(row=row, column=12, value=line.notes or '')
+            ws.cell(row=row, column=3, value='草稿' if doc.is_draft() else '已过账')
+            ws.cell(row=row, column=4, value=doc.doc_date.isoformat() if doc.doc_date else '')
+            ws.cell(row=row, column=5, value=doc.location.name if doc.location else '')
+            ws.cell(row=row, column=6, value=doc.invoice_number or '')
+            ws.cell(row=row, column=7, value=doc.created_by.username if doc.created_by else '')
+            ws.cell(row=row, column=8, value=format_datetime_melbourne(doc.created_at) if doc.created_at else '')
+            ws.cell(row=row, column=9, value=line.item.item_code if line.item else '')
+            ws.cell(row=row, column=10, value=line.item.name if line.item else '')
+            ws.cell(row=row, column=11, value=line.qty_case)
+            ws.cell(row=row, column=12, value=line.qty_inner)
+            ws.cell(row=row, column=13, value=line.notes or '')
             row += 1
     buf = BytesIO()
     wb.save(buf)
