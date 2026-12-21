@@ -5,15 +5,16 @@
 {% block content %}
 <div class="card">
     <h1>出入库单</h1>
-    <p style="margin-top: 1rem; color: #666;">按库区、单号、日期、产品、建立人筛选；支持导出。</p>
+    <p style="margin-top: 1rem; color: var(--color-muted);">按库区、单号、日期、产品、建立人筛选；支持导出。</p>
     
-    <div style="margin-top: 1rem;">
-        <a href="{{ url_for('admin.in_out_doc_new_in') }}" class="btn btn-success">新建入库单</a>
-        <a href="{{ url_for('admin.in_out_doc_new_out') }}" class="btn" style="margin-left: 0.5rem;">新建出库单</a>
-        <a href="{{ url_for('admin.export_in_out_docs') }}" class="btn" style="margin-left: 0.5rem;">导出明细</a>
+    <div class="btn-row" style="margin-top: 1rem;">
+        <a href="{{ url_for('admin.in_out_doc_new_in') }}" class="btn">新建入库单</a>
+        <a href="{{ url_for('admin.in_out_doc_new_out') }}" class="btn">新建出库单</a>
+        <a href="{{ url_for('admin.export_in_out_docs') }}" class="btn btn-secondary">导出明细</a>
     </div>
-    
-    <form method="GET" action="{{ url_for('admin.in_out_docs_list') }}" style="margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end;">
+
+    <button type="button" class="btn filter-toggle" onclick="this.nextElementSibling.classList.toggle('collapsed')">筛选条件 ▼</button>
+    <form class="filter-form" method="GET" action="{{ url_for('admin.in_out_docs_list') }}" style="margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end;">
         <div class="form-group" style="margin-bottom: 0;">
             <label>类型</label>
             <select name="doc_type" style="width: auto;">
@@ -44,11 +45,12 @@
             </select>
         </div>
         <div class="form-group" style="margin-bottom: 0;">
-            <label>产品</label>
-            <select name="item_id" style="width: auto; min-width: 180px;">
+            <label for="filter-item-id">产品</label>
+            <select id="filter-item-id" name="item_id" data-product-picker
+                            data-product-tag-choices='{{ sku_tags | default([]) | map(attribute="name") | list | tojson }}' style="width: auto; min-width: 180px;">
                 <option value="">全部</option>
                 {% for it in items %}
-                <option value="{{ it.id }}" {% if item_id == it.id %}selected{% endif %}>{{ it.item_code }} - {{ it.name }}</option>
+                <option value="{{ it.id }}" data-product-tags='{{ it.sku_tags | map(attribute="name") | list | tojson }}'{% if item_id == it.id %} selected{% endif %}>{{ it.item_code }} - {{ it.name }}</option>
                 {% endfor %}
             </select>
         </div>
@@ -67,6 +69,7 @@
 
 <div class="card">
     <h2>单据统计 (第 {{ docs_page.page }} / {{ docs_page.pages }} 页)</h2>
+    <div class="table-wrap">
     <table>
         <thead>
             <tr>
@@ -85,7 +88,7 @@
             {% for doc in docs_page.items %}
             <tr>
                 <td>{{ doc.doc_no }}</td>
-                <td>{% if doc.doc_type == 'in' %}<span style="color: #27ae60;">入库</span>{% else %}<span style="color: #e67e22;">出库</span>{% endif %}</td>
+                <td>{% if doc.doc_type == 'in' %}<span class="status-chip status-chip-success">入库</span>{% else %}<span class="status-chip">出库</span>{% endif %}</td>
                 <td>{{ doc.doc_date.strftime('%Y-%m-%d') if doc.doc_date else '-' }}</td>
                 <td>{{ doc.location.name if doc.location else '-' }}</td>
                 <td>{{ doc.invoice_number or '-' }}</td>
@@ -101,6 +104,7 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
     {% if docs_page.pages > 1 %}
     <div class="pagination" style="margin-top: 1rem;">
         {% if docs_page.has_prev %}

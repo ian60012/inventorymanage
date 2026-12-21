@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "raw_material/_stocktake_search.html" import picker with context %}
+
+{% block title %}创建原材料盘点计划 - 库存管理系统{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='raw-stocktake-search.css') }}">
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='raw-stocktake-search.js') }}" defer></script>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>创建原材料盘点计划</h1>
+
+    <form method="POST" style="margin-top: 2rem;">
+        <div class="form-group">
+            <label for="name">计划名称 *</label>
+            <input type="text" id="name" name="name" required placeholder="例如：2026年Q1原材料盘点">
+        </div>
+
+        <div class="form-group">
+            <label for="base_date">基准日期</label>
+            <input type="date" id="base_date" name="base_date">
+        </div>
+
+        <div class="form-group">
+            <label for="scope_text">盘点范围说明</label>
+            <textarea id="scope_text" name="scope_text" rows="3" placeholder="描述本次盘点的范围"></textarea>
+        </div>
+
+        {{ picker(items_by_prefix) }}
+
+        <div style="margin-top: 2rem;">
+            <button type="submit" class="btn btn-success">创建盘点计划</button>
+            <a href="{{ url_for('raw_material.stocktakes_list') }}" class="btn" style="margin-left: 1rem;">取消</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

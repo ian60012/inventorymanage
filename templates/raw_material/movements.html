@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}原材料异动记录 - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>原材料异动记录</h1>
+
+    <form method="GET" action="{{ url_for('raw_material.movements') }}" style="margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end;">
+        <div class="form-group" style="margin-bottom: 0;">
+            <label for="movement-item">原材料</label>
+            <select id="movement-item" name="item_id" data-product-picker style="width: auto; min-width: 200px;">
+                <option value="">全部</option>
+                {% for it in items %}
+                <option value="{{ it.id }}" {% if item_id == it.id %}selected{% endif %}>{{ it.item_code }} - {{ it.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+            <label for="movement-type">类型</label>
+            <select id="movement-type" name="movement_type" style="width: auto;">
+                <option value="">全部</option>
+                <option value="in" {% if movement_type == 'in' %}selected{% endif %}>入库</option>
+                <option value="out" {% if movement_type == 'out' %}selected{% endif %}>出库</option>
+                <option value="adjustment" {% if movement_type == 'adjustment' %}selected{% endif %}>调整</option>
+            </select>
+        </div>
+        <button type="submit" class="btn">查询</button>
+    </form>
+</div>
+
+<div class="card">
+    <h2>异动列表 (第 {{ movements_page.page }} / {{ movements_page.pages }} 页)</h2>
+    <div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>时间</th>
+                <th>物料编码</th>
+                <th>物料名称</th>
+                <th>类型</th>
+                <th>数量</th>
+                <th>单位</th>
+                <th>操作人</th>
+                <th>备注</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for m in movements_page.items %}
+            <tr>
+                <td>{{ m.created_at|melbourne_time if m.created_at else '-' }}</td>
+                <td>{{ m.item.item_code if m.item else '-' }}</td>
+                <td>{{ m.item.name if m.item else '-' }}</td>
+                <td>
+                    {% if m.movement_type == 'in' %}<span style="color: #27ae60;">入库</span>
+                    {% elif m.movement_type == 'out' %}<span style="color: #e67e22;">出库</span>
+                    {% else %}<span style="color: #3498db;">调整</span>{% endif %}
+                </td>
+                <td>{{ m.quantity }}</td>
+                <td>{{ m.item.unit if m.item else '-' }}</td>
+                <td>{{ m.user.username if m.user else '-' }}</td>
+                <td>{{ m.notes or '-' }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="8" style="text-align: center; padding: 2rem;">暂无异动记录</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% if movements_page.pages > 1 %}
+    <div class="pagination" style="margin-top: 1rem;">
+        {% if movements_page.has_prev %}
+            <a href="{{ url_for('raw_material.movements', page=movements_page.prev_num, item_id=item_id, movement_type=movement_type) }}">上一页</a>
+        {% endif %}
+        <span style="padding: 0.5rem 1rem;">第 {{ movements_page.page }} / {{ movements_page.pages }} 页</span>
+        {% if movements_page.has_next %}
+            <a href="{{ url_for('raw_material.movements', page=movements_page.next_num, item_id=item_id, movement_type=movement_type) }}">下一页</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

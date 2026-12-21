@@ -10,10 +10,11 @@
     <form method="POST" style="margin-top: 1.5rem; max-width: 32rem;">
         <div class="form-group">
             <label for="item_id">产品</label>
-            <select id="item_id" name="item_id" required>
+            <select id="item_id" name="item_id" data-product-picker
+                            data-product-tag-choices='{{ sku_tags | default([]) | map(attribute="name") | list | tojson }}' required>
                 <option value="">请选择产品</option>
                 {% for it in items %}
-                <option value="{{ it.id }}">{{ it.item_code }} - {{ it.name }}</option>
+                <option value="{{ it.id }}" data-product-tags='{{ it.sku_tags | map(attribute="name") | list | tojson }}'>{{ it.item_code }} - {{ it.name }}</option>
                 {% endfor %}
             </select>
         </div>
@@ -44,6 +45,7 @@
 
 <div class="card">
     <h2>最近流水</h2>
+    <div class="table-wrap">
     <table>
         <thead>
             <tr>
@@ -78,6 +80,7 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
     {% if movements_page.pages > 1 %}
     <div class="pagination" style="margin-top: 1rem;">
         {% if movements_page.has_prev %}

@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+
+{% block title %}{% if doc_type == 'in' %}原材料入库{% else %}原材料出库{% endif %} - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>{% if doc_type == 'in' %}新建原材料入库单{% else %}新建原材料出库单{% endif %}</h1>
+    <p style="margin-top: 1rem; color: #666;">
+        {% if doc_type == 'in' %}
+        入库单号 = Invoice Number（手动输入）。每行一个原材料+数量+备注。
+        {% else %}
+        出库单号自动生成（RM-日期-流水号）。每行一个原材料+数量+备注。
+        {% endif %}
+    </p>
+
+    <form method="POST" id="doc-form" style="margin-top: 1.5rem;">
+        <div style="display: flex; flex-wrap: wrap; gap: 1.5rem;">
+            <div class="form-group">
+                <label>日期 *</label>
+                <input type="date" name="doc_date" value="{{ today }}" required>
+            </div>
+            {% if doc_type == 'in' %}
+            <div class="form-group">
+                <label>Invoice Number（单号） *</label>
+                <input type="text" name="doc_no" required placeholder="输入 Invoice Number">
+            </div>
+            {% else %}
+            <div class="form-group">
+                <label>出库单号（自动）</label>
+                <input type="text" value="{{ doc_no_preview }}" disabled style="background: #eee;">
+            </div>
+            {% endif %}
+            <div class="form-group">
+                <label>备注</label>
+                <input type="text" name="notes" placeholder="整单备注（选填）">
+            </div>
+        </div>
+
+        <h3 style="margin-top: 2rem;">明细</h3>
+        <div id="lines-container">
+            <table class="line-items-table" style="margin-top: 0.5rem;">
+                <thead>
+                    <tr>
+                        <th>原材料</th>
+                        <th>数量</th>
+                        <th>备注</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="lines-tbody">
+                    <tr class="line-row">
+                        <td data-label="原材料">
+                            <select name="item_id_0" class="line-item" data-product-picker aria-label="第 1 行原材料">
+                                <option value="">请选择</option>
+                                {% for it in items %}
+                                <option value="{{ it.id }}">{{ it.item_code }} - {{ it.name }} ({{ it.unit }})</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td data-label="数量"><input type="number" step="any" name="quantity_0" value="0" min="0" style="width: 100px;"></td>
+                        <td data-label="备注"><input type="text" name="notes_0" placeholder="备注" style="width: 150px;"></td>
+                        <td data-label=""><button type="button" class="btn btn-danger remove-line" style="padding: 0.25rem 0.5rem;">删</button></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <button type="button" id="add-line" class="btn" style="margin-top: 0.5rem;">添加一行</button>
+
+        <div style="margin-top: 2rem;">
+            <button type="submit" class="btn btn-success">保存</button>
+            <a href="{{ url_for('raw_material.in_out_docs_list') }}" class="btn" style="margin-left: 1rem;">取消</a>
+        </div>
+    </form>
+</div>
+
+<script>
+(function() {
+    var tbody = document.getElementById('lines-tbody');
+    if (!tbody) return;
+    var lineIndex = 1;
+    var firstRow = tbody.querySelector('.line-row');
+    if (!firstRow) return;
+    var rowTemplate = firstRow.cloneNode(true);
+
+    var addBtn = document.getElementById('add-line');
+    if (addBtn) {
+        addBtn.addEventListener('click', function() {
+            var tr = rowTemplate.cloneNode(true);
+            var select = tr.querySelector('select.line-item');
+            var inputs = tr.querySelectorAll('input');
+            if (select) {
+                select.name = 'item_id_' + lineIndex;
+                select.value = '';
+                select.setAttribute('aria-label', '第 ' + (lineIndex + 1) + ' 行原材料');
+            }
+            if (inputs.length >= 2) {
+                inputs[0].name = 'quantity_' + lineIndex;
+                inputs[0].value = '0';
+                inputs[1].name = 'notes_' + lineIndex;
+                inputs[1].value = '';
+            }
+            tbody.appendChild(tr);
+            lineIndex++;
+            bindRemove();
+        });
+    }
+
+    function bindRemove() {
+        tbody.querySelectorAll('.remove-line').forEach(function(btn) {
+            if (btn._bound) return;
+            btn._bound = true;
+            btn.addEventListener('click', function() {
+                if (tbody.querySelectorAll('.line-row').length <= 1) return;
+                btn.closest('tr').remove();
+            });
+        });
+    }
+    bindRemove();
+})();
+</script>
+{% endblock %}

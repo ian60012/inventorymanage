@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "raw_material/_stocktake_search.html" import picker with context %}
+
+{% block title %}添加原材料盘点行 - {{ plan.name }} - 库存管理系统{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='raw-stocktake-search.css') }}">
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='raw-stocktake-search.js') }}" defer></script>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>添加盘点行 - {{ plan.name }}</h1>
+    <p style="margin-top: 1rem; color: #666;">
+        选择要加入的原材料即可添加盘点行（每品项一行，帐面取自当前库存）。
+    </p>
+
+    <form method="POST" style="margin-top: 2rem;">
+        {{ picker(items_by_prefix, existing_item_ids) }}
+
+        <div style="margin-top: 2rem;">
+            <button type="submit" class="btn btn-success">添加盘点行</button>
+            <a href="{{ url_for('raw_material.stocktake_detail', plan_id=plan.id) }}" class="btn" style="margin-left: 1rem;">取消</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+
+{% block title %}原材料列表 - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>原材料列表</h1>
+    <p style="margin-top: 1rem; color: var(--color-muted);">
+        原材料品项主表，所有原材料出入库和盘点均从此列表中选择。
+    </p>
+
+    {% if current_user.is_admin() %}
+    <div style="margin-top: 1rem;">
+        <a href="{{ url_for('raw_material.item_new') }}" class="btn">新增原材料</a>
+        <a href="{{ url_for('raw_material.import_raw_items') }}" class="btn btn-secondary" style="margin-left: 0.5rem;">批量匯入</a>
+    </div>
+    {% endif %}
+
+    <button type="button" class="btn filter-toggle" onclick="this.nextElementSibling.classList.toggle('collapsed')">筛选条件 ▼</button>
+    <form method="GET" action="{{ url_for('raw_material.items_list') }}" class="filter-form" style="margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end;">
+        <div class="form-group" style="margin-bottom: 0;">
+            <label>关键字</label>
+            <input type="text" name="search" value="{{ search or '' }}" placeholder="物料编码或名称" style="width: 200px;">
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+            <label>状态</label>
+            <select name="status" style="width: auto;">
+                <option value="">全部</option>
+                <option value="active" {% if status == 'active' %}selected{% endif %}>启用</option>
+                <option value="inactive" {% if status == 'inactive' %}selected{% endif %}>停用</option>
+            </select>
+        </div>
+        <button type="submit" class="btn">查询</button>
+    </form>
+
+    <div class="table-wrap">
+    <table style="margin-top: 2rem;">
+        <thead>
+            <tr>
+                <th>物料编码</th>
+                <th>物料名称</th>
+                <th>规格</th>
+                <th>单位</th>
+                <th>当前账面</th>
+                <th>安全库存</th>
+                <th>预警</th>
+                <th>状态</th>
+                {% if current_user.is_admin() %}
+                <th>操作</th>
+                {% endif %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in items.items %}
+            {% set inv = item.inventory %}
+            {% set qty = inv.quantity if inv else 0 %}
+            {% set eff_safety = item.effective_safety_stock() %}
+            {% set low_stock = (eff_safety is not none and qty < eff_safety) %}
+            <tr>
+                <td>{{ item.item_code }}</td>
+                <td>{{ item.name }}</td>
+                <td>{{ item.spec or '-' }}</td>
+                <td>{{ item.unit }}</td>
+                <td>{{ qty }} {{ item.unit }}</td>
+                <td>
+                    {% if eff_safety is not none %}
+                        {{ eff_safety|round(1) }} {{ item.unit }}
+                        {% if item.calculated_safety_stock() is not none %}
+                            <small style="color: var(--color-muted);">(公式)</small>
+                        {% endif %}
+                    {% else %}-{% endif %}
+                </td>
+                <td>{% if low_stock %}<span class="status-chip status-chip-warning">低于安全库存</span>{% else %}-{% endif %}</td>
+                <td>
+                    {% if item.is_active %}
+                        <span class="status-chip status-chip-success">启用</span>
+                    {% else %}
+                        <span class="status-chip status-chip-error">停用</span>
+                    {% endif %}
+                </td>
+                {% if current_user.is_admin() %}
+                <td>
+                    <a href="{{ url_for('raw_material.item_edit', item_id=item.id) }}" class="btn btn-secondary" style="padding: 0.25rem 0.75rem; font-size: 0.875rem;">编辑</a>
+                    {% if item.is_active %}
+                    <form method="POST" action="{{ url_for('raw_material.deactivate_item', item_id=item.id) }}" style="display: inline;">
+                        <button type="submit" class="btn btn-danger" style="padding: 0.25rem 0.75rem; font-size: 0.875rem;" onclick="return confirm('确定要停用此原材料吗？')">停用</button>
+                    </form>
+                    {% endif %}
+                </td>
+                {% endif %}
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="{% if current_user.is_admin() %}9{% else %}8{% endif %}" style="text-align: center; padding: 2rem;">
+                    暂无原材料数据。{% if current_user.is_admin() %}<a href="{{ url_for('raw_material.item_new') }}">点击新增</a>{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+
+    {% if items.pages > 1 %}
+    <div class="pagination">
+        {% if items.has_prev %}
+            <a href="{{ url_for('raw_material.items_list', page=items.prev_num, search=search, status=status) }}">上一页</a>
+        {% else %}
+            <span class="disabled">上一页</span>
+        {% endif %}
+
+        <span style="padding: 0.5rem 1rem;">第 {{ items.page }} / {{ items.pages }} 页</span>
+
+        {% if items.has_next %}
+            <a href="{{ url_for('raw_material.items_list', page=items.next_num, search=search, status=status) }}">下一页</a>
+        {% else %}
+            <span class="disabled">下一页</span>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

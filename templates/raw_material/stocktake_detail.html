@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% from "raw_material/_stocktake_search.html" import search_controls %}
+
+{% block title %}原材料盘点详情 - {{ plan.name }} - 库存管理系统{% endblock %}
+
+{% block body_class %}stocktake-entry{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='stocktake.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='raw-stocktake-search.css') }}">
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='raw-stocktake-search.js') }}" defer></script>
+{% endblock %}
+
+{% block content %}
+{% set stocktake_labels = {'draft': '草稿', 'counting': '盘点中', 'reviewing': '审核中', 'completed': '已完成', 'applied': '已套用'} %}
+<div class="card">
+    <div class="stocktake-plan-header">
+        <div>
+            <h1>{{ plan.name }}</h1>
+            <p class="stocktake-status-line">
+                状态
+                <span class="status-chip stocktake-status stocktake-status-{{ plan.status }}">{{ stocktake_labels.get(plan.status, plan.status) }}</span>
+            </p>
+        </div>
+        <div class="btn-row">
+            {% if plan.status == 'completed' and current_user.is_manager() %}
+            <form method="POST" action="{{ url_for('raw_material.apply_stocktake', plan_id=plan.id) }}">
+                <button type="submit" class="btn stocktake-apply"
+                        onclick="return confirm('确定要将盘点结果套用到库存吗？此操作会修改帐面数量，不可撤销！')">
+                    套用库存
+                </button>
+            </form>
+            {% endif %}
+            {% if plan.status != 'applied' %}
+            <a href="{{ url_for('raw_material.add_stocktake_lines', plan_id=plan.id) }}" class="btn">添加盘点行</a>
+            {% endif %}
+            <a href="{{ url_for('raw_material.stocktakes_list') }}" class="btn btn-secondary">返回列表</a>
+        </div>
+    </div>
+
+    {% if plan.scope_text or plan.base_date %}
+    <div class="stocktake-plan-meta">
+        {% if plan.scope_text %}
+        <p><strong>盘点范围：</strong>{{ plan.scope_text }}</p>
+        {% endif %}
+        {% if plan.base_date %}
+        <p><strong>基准日期：</strong>{{ plan.base_date.strftime('%Y-%m-%d') }}</p>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<section class="card stocktake-sheet" aria-labelledby="stocktake-lines-title">
+    <h2 id="stocktake-lines-title">盘点明细 <span>{{ lines|length }} 行</span></h2>
+    {% if plan.status == 'applied' %}
+    <p class="stocktake-helper">
+        此盘点计划已套用到库存，帐面数据已更新。
+    </p>
+    {% else %}
+    <p class="stocktake-helper">
+        差异 = 盘点数 - 帐面。状态变为「已完成」后可点击「套用库存」将实盘数写入帐面。
+    </p>
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('raw_material.update_stocktake_count', plan_id=plan.id) }}" data-raw-search>
+        {% if plan.status != 'applied' %}
+        <div class="stocktake-toolbar{% if lines %} stocktake-toolbar-sticky{% endif %}">
+            <label for="status">更新状态</label>
+            <select id="status" name="status">
+                <option value="draft" {% if plan.status == 'draft' %}selected{% endif %}>草稿</option>
+                <option value="counting" {% if plan.status == 'counting' %}selected{% endif %}>盘点中</option>
+                <option value="reviewing" {% if plan.status == 'reviewing' %}selected{% endif %}>审核中</option>
+                <option value="completed" {% if plan.status == 'completed' %}selected{% endif %}>已完成</option>
+            </select>
+            {% if lines %}
+            <button type="submit" class="btn stocktake-save">保存盘点数据</button>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if lines %}
+        {{ search_controls() }}
+        <p data-raw-search-empty hidden>没有符合搜索条件的盘点行。</p>
+        <table class="count-ledger" role="table" aria-labelledby="stocktake-lines-title" data-raw-search-table>
+            <thead role="rowgroup">
+                <tr role="row">
+                    <th scope="col" role="columnheader">物料</th>
+                    <th scope="col" role="columnheader">账面</th>
+                    <th scope="col" role="columnheader">实盘</th>
+                    <th scope="col" role="columnheader">差异</th>
+                    <th scope="col" role="columnheader">备注</th>
+                </tr>
+            </thead>
+            <tbody role="rowgroup">
+                {% for line in lines %}
+                {% set line_label = line.item.name ~ ' ' ~ line.item.item_code %}
+                <tr role="row" data-raw-search-row
+                    data-raw-search-text="{{ [line.item.item_code, line.item.name, line.item.spec, line.item.unit]|select|join(' ') }}">
+                    <th scope="row" role="rowheader" class="count-item">
+                        <strong>{{ line.item.name }}</strong>
+                        <span>{{ line.item.item_code }}{% if line.item.spec %} / {{ line.item.spec }}{% endif %}</span>
+                    </th>
+                    <td role="cell" class="count-book" data-label="账面">{{ line.book_qty }} {{ line.item.unit }}</td>
+                    <td role="cell" class="count-actual" data-label="实盘">
+                        <div class="count-inputs">
+                            <label>
+                                <span>{{ line.item.unit }}</span>
+                                <input type="number" inputmode="decimal" step="any" min="0"
+                                       name="counted_{{ line.id }}"
+                                       value="{{ line.counted_qty|default(0, true) }}"
+                                       aria-label="{{ line_label }} 盘点数量 {{ line.item.unit }}"
+                                       {% if plan.status == 'applied' %}readonly{% endif %}>
+                            </label>
+                        </div>
+                    </td>
+                    <td role="cell" class="count-difference" data-label="差异">
+                        {% set diff = (line.counted_qty or 0) - line.book_qty %}
+                        {% if diff != 0 %}
+                        <span class="{% if diff < 0 %}count-loss{% else %}count-match{% endif %}">
+                            {{ '%+.2f'|format(diff) }} {{ line.item.unit }}
+                        </span>
+                        {% else %}
+                        <span class="count-match">一致</span>
+                        {% endif %}
+                    </td>
+                    <td role="cell" class="count-note" data-label="备注">
+                        <input type="text"
+                               name="notes_{{ line.id }}"
+                               value="{{ line.notes or '' }}"
+                               aria-label="{{ line_label }} 备注"
+                               placeholder="备注"
+                               {% if plan.status == 'applied' %}readonly{% endif %}>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="stocktake-empty">
+            暂无盘点明细。{% if plan.status != 'applied' %}<a href="{{ url_for('raw_material.add_stocktake_lines', plan_id=plan.id) }}">添加盘点行</a>{% endif %}
+        </p>
+        {% endif %}
+    </form>
+</section>
+
+{% if apply_record %}
+<div class="card">
+    <div class="stocktake-plan-header">
+        <h2>套用紀錄</h2>
+        <a href="{{ url_for('raw_material.export_stocktake_apply_report', plan_id=plan.id) }}" class="btn btn-secondary">匯出套用報告</a>
+    </div>
+
+    <div class="stocktake-plan-meta stocktake-audit-meta">
+        <p><strong>套用時間：</strong>{{ apply_record.applied_at | melbourne_time }}</p>
+        <p><strong>操作人：</strong>{{ apply_record.applied_by }}</p>
+        <p><strong>調整品項數：</strong>{{ apply_record.applied_count }}</p>
+    </div>
+
+    {% if apply_record.adjustments %}
+    <div class="table-wrap" style="overflow-x: auto; margin-top: 1rem;">
+        <table>
+            <thead>
+                <tr>
+                    <th>物料編碼</th>
+                    <th>名稱</th>
+                    <th>單位</th>
+                    <th>套用前數量</th>
+                    <th>套用後數量</th>
+                    <th>差異</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for adj in apply_record.adjustments %}
+                <tr>
+                    <td data-label="物料編碼">{{ adj.item_code }}</td>
+                    <td data-label="名稱">{{ adj.item_name }}</td>
+                    <td data-label="單位">{{ adj.unit }}</td>
+                    <td data-label="套用前數量">{{ adj.before_qty }}</td>
+                    <td data-label="套用後數量">{{ adj.after_qty }}</td>
+                    <td data-label="差異" class="{% if adj.delta < 0 %}count-loss{% elif adj.delta > 0 %}count-match{% endif %}">
+                        {{ '%+.2f'|format(adj.delta) }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="stocktake-helper">所有品項帳面與實盤一致，無差異調整。</p>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}

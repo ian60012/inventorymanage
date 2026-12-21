@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}编辑原材料 - 库存管理系统{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>编辑原材料</h1>
+
+    <form method="POST" style="margin-top: 2rem;">
+        <div class="form-group">
+            <label for="item_code">物料编码</label>
+            <input type="text" id="item_code" value="{{ item.item_code }}" disabled>
+            <small style="display: block; color: #666; margin-top: 0.5rem;">物料编码不可修改</small>
+        </div>
+
+        <div class="form-group">
+            <label for="name">物料名称</label>
+            <input type="text" id="name" name="name" value="{{ item.name }}" required>
+        </div>
+
+        <div class="form-group">
+            <label for="spec">规格</label>
+            <input type="text" id="spec" name="spec" value="{{ item.spec or '' }}">
+        </div>
+
+        <div class="form-group">
+            <label for="unit">计量单位</label>
+            <select id="unit" name="unit">
+                {% for u in ['kg', 'g', 'L', 'mL', 'pcs', '袋', '桶', '箱', '瓶', '罐'] %}
+                <option value="{{ u }}" {% if item.unit == u %}selected{% endif %}>{{ u }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>
+                <input type="checkbox" name="is_active" {% if item.is_active %}checked{% endif %}>
+                启用
+            </label>
+        </div>
+
+        <hr style="margin: 2rem 0; border: 0; border-top: 1px solid #ddd;">
+        <h3 style="margin-bottom: 1rem;">安全库存</h3>
+        <div class="form-group">
+            <label for="safety_stock">安全库存（{{ item.unit }}）— 直接填入</label>
+            <input type="number" step="any" id="safety_stock" name="safety_stock" value="{{ item.safety_stock if item.safety_stock is not none else '' }}" placeholder="选填">
+            <small style="display: block; color: #666; margin-top: 0.5rem;">手动指定安全库存数值，低于此数值时 Dashboard 会预警</small>
+        </div>
+
+        <hr style="margin: 2rem 0; border: 0; border-top: 1px dashed #ddd;">
+        <h3 style="margin-bottom: 0.5rem;">安全库存计算参数</h3>
+        <p style="color: #666; font-size: 0.9rem; margin-bottom: 1rem;">
+            公式：安全库存 = (最大日用量 × 最大提前期) − (平均日用量 × 平均提前期)，单位同 {{ item.unit }}。<br>
+            四项皆填则自动计算并<strong>优先使用</strong>计算值；否则使用上方手动输入值。
+        </p>
+        {% if item.calculated_safety_stock() is not none %}
+        <p style="color: #27ae60; font-weight: 600; margin-bottom: 1rem;">
+            当前公式计算值：{{ item.calculated_safety_stock()|round(2) }} {{ item.unit }}
+        </p>
+        {% endif %}
+        <div class="form-group">
+            <label for="max_daily_usage">最大日用量（{{ item.unit }}/天）</label>
+            <input type="number" step="any" id="max_daily_usage" name="max_daily_usage" value="{{ item.max_daily_usage if item.max_daily_usage is not none else '' }}" placeholder="选填">
+        </div>
+        <div class="form-group">
+            <label for="avg_daily_usage">平均日用量（{{ item.unit }}/天）</label>
+            <input type="number" step="any" id="avg_daily_usage" name="avg_daily_usage" value="{{ item.avg_daily_usage if item.avg_daily_usage is not none else '' }}" placeholder="选填">
+        </div>
+        <div class="form-group">
+            <label for="max_lead_time_days">最大提前期（天）</label>
+            <input type="number" min="0" id="max_lead_time_days" name="max_lead_time_days" value="{{ item.max_lead_time_days if item.max_lead_time_days is not none else '' }}" placeholder="选填">
+        </div>
+        <div class="form-group">
+            <label for="avg_lead_time_days">平均提前期（天）</label>
+            <input type="number" min="0" id="avg_lead_time_days" name="avg_lead_time_days" value="{{ item.avg_lead_time_days if item.avg_lead_time_days is not none else '' }}" placeholder="选填">
+        </div>
+
+        <div style="margin-top: 2rem;">
+            <button type="submit" class="btn btn-success">保存</button>
+            <a href="{{ url_for('raw_material.items_list') }}" class="btn" style="margin-left: 1rem;">取消</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
