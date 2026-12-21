@@ -5,14 +5,14 @@
 {% block content %}
 <div class="card">
     <h1>原材料列表</h1>
-    <p style="margin-top: 1rem; color: #666;">
+    <p style="margin-top: 1rem; color: var(--color-muted);">
         原材料品项主表，所有原材料出入库和盘点均从此列表中选择。
     </p>
 
     {% if current_user.is_admin() %}
     <div style="margin-top: 1rem;">
-        <a href="{{ url_for('raw_material.item_new') }}" class="btn btn-success">新增原材料</a>
-        <a href="{{ url_for('raw_material.import_raw_items') }}" class="btn" style="margin-left: 0.5rem; background-color: #e67e22;">批量匯入</a>
+        <a href="{{ url_for('raw_material.item_new') }}" class="btn">新增原材料</a>
+        <a href="{{ url_for('raw_material.import_raw_items') }}" class="btn btn-secondary" style="margin-left: 0.5rem;">批量匯入</a>
     </div>
     {% endif %}
 
@@ -56,7 +56,7 @@
             {% set qty = inv.quantity if inv else 0 %}
             {% set eff_safety = item.effective_safety_stock() %}
             {% set low_stock = (eff_safety is not none and qty < eff_safety) %}
-            <tr{% if low_stock %} style="background-color: #fef5f5;"{% endif %}>
+            <tr>
                 <td>{{ item.item_code }}</td>
                 <td>{{ item.name }}</td>
                 <td>{{ item.spec or '-' }}</td>
@@ -66,21 +66,21 @@
                     {% if eff_safety is not none %}
                         {{ eff_safety|round(1) }} {{ item.unit }}
                         {% if item.calculated_safety_stock() is not none %}
-                            <small style="color: #888;">(公式)</small>
+                            <small style="color: var(--color-muted);">(公式)</small>
                         {% endif %}
                     {% else %}-{% endif %}
                 </td>
-                <td>{% if low_stock %}<span style="color: #c0392b; font-weight: 600;">低于安全库存</span>{% else %}-{% endif %}</td>
+                <td>{% if low_stock %}<span class="status-chip status-chip-warning">低于安全库存</span>{% else %}-{% endif %}</td>
                 <td>
                     {% if item.is_active %}
-                        <span style="color: #27ae60;">启用</span>
+                        <span class="status-chip status-chip-success">启用</span>
                     {% else %}
-                        <span style="color: #e74c3c;">停用</span>
+                        <span class="status-chip status-chip-error">停用</span>
                     {% endif %}
                 </td>
                 {% if current_user.is_admin() %}
                 <td>
-                    <a href="{{ url_for('raw_material.item_edit', item_id=item.id) }}" class="btn" style="padding: 0.25rem 0.75rem; font-size: 0.875rem;">编辑</a>
+                    <a href="{{ url_for('raw_material.item_edit', item_id=item.id) }}" class="btn btn-secondary" style="padding: 0.25rem 0.75rem; font-size: 0.875rem;">编辑</a>
                     {% if item.is_active %}
                     <form method="POST" action="{{ url_for('raw_material.deactivate_item', item_id=item.id) }}" style="display: inline;">
                         <button type="submit" class="btn btn-danger" style="padding: 0.25rem 0.75rem; font-size: 0.875rem;" onclick="return confirm('确定要停用此原材料吗？')">停用</button>

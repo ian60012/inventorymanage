@@ -26,6 +26,25 @@ class User(UserMixin, db.Model):
     def is_manager(self):
         return self.role in ['admin', 'manager']
 
+item_sku_tags = db.Table(
+    'item_sku_tags',
+    db.Column('sku_tag_id', db.Integer, db.ForeignKey('sku_tags.id', ondelete='CASCADE'), primary_key=True),
+    db.Column('item_id', db.Integer, db.ForeignKey('items.id', ondelete='CASCADE'), primary_key=True, index=True),
+)
+
+
+class SkuTag(db.Model):
+    __tablename__ = 'sku_tags'
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(60), nullable=False)
+    name_key = db.Column(db.String(180), unique=True, nullable=False)
+    revision = db.Column(db.Integer, nullable=False, default=1)
+
+    items = db.relationship('Item', secondary=item_sku_tags, back_populates='sku_tags')
+    __mapper_args__ = {'version_id_col': revision}
+
+
 class Item(db.Model):
     __tablename__ = 'items'
     
@@ -46,6 +65,8 @@ class Item(db.Model):
     max_lead_time_days = db.Column(db.Integer, default=None)  # 最大提前期（天）
     avg_lead_time_days = db.Column(db.Integer, default=None)  # 平均提前期（天）
     packs_per_case = db.Column(db.Integer, default=1)    # 每箱包数，用于账面(箱+包)换算成总包数以便与安全库存比较
+
+    sku_tags = db.relationship('SkuTag', secondary=item_sku_tags, back_populates='items')
     
     def safety_stock_packs(self):
         """计算安全库存（包）。公式：(最大日用量×最大提前期) - (平均日用量×平均提前期)，低于0视为0"""

@@ -1,0 +1,156 @@
+.product-picker-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    width: 100%;
+    min-width: min(11rem, 100%);
+    min-height: 44px;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    background: var(--color-mist);
+    color: var(--color-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.product-picker-trigger span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.product-picker-trigger::after {
+    content: '';
+    flex: 0 0 auto;
+    width: 0.4rem;
+    height: 0.4rem;
+    margin: -0.2rem 0.15rem 0;
+    border-right: 2px solid var(--color-muted);
+    border-bottom: 2px solid var(--color-muted);
+    transform: rotate(45deg);
+}
+
+.product-picker-trigger:hover:not(:disabled) {
+    background: var(--color-indigo-soft);
+}
+
+.product-picker-trigger:disabled {
+    color: var(--color-muted);
+    cursor: not-allowed;
+}
+
+.product-picker-trigger[aria-invalid="true"] {
+    border-color: var(--color-rose-ink);
+}
+
+.product-picker-required {
+    margin-top: 0.25rem;
+    color: var(--color-rose-ink);
+    font-size: 0.85rem;
+}
+
+.product-picker-native[hidden],
+.product-picker-dialog [hidden] {
+    display: none;
+}
+
+.product-picker-dialog {
+    position: fixed;
+    inset: var(--picker-viewport-center, 50%) 0 auto;
+    width: min(39rem, calc(100% - 1.6rem));
+    max-width: none;
+    max-height: calc(var(--picker-viewport-height, 100vh) - 2rem);
+    margin: 0 auto;
+    padding: clamp(0.9rem, 3vw, 1.5rem);
+    transform: translateY(-50%);
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--radius-card);
+    color: var(--color-ink);
+    background: var(--color-cloud);
+    box-shadow: 0 24px 60px #39376c46;
+}
+
+.product-picker-dialog[open] {
+    display: grid;
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    gap: 0.8rem;
+}
+
+.product-picker-dialog.product-picker-compact {
+    max-height: calc(var(--picker-viewport-height) - 1rem);
+    padding: 0.75rem 1rem;
+    gap: 0.45rem;
+}
+
+.product-picker-dialog::backdrop {
+    background: #26234266;
+}
+
+.product-picker-header,
+.product-picker-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+}
+
+.product-picker-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+.product-picker-filters label {
+    display: grid;
+    flex: 1 1 9rem;
+    min-width: 0;
+    gap: 0.3rem;
+    color: var(--color-muted);
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+
+.product-picker-filters label:first-child {
+    flex: 2 1 12rem;
+}
+
+.product-picker-meta p {
+    color: var(--color-muted);
+    font-size: 0.88rem;
+}
+
+.product-picker-results {
+    min-height: 0;
+    max-height: 22rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 0.2rem;
+}
+
+.product-picker-option {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    padding: 0.6rem 0.8rem;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--color-ink);
+    font: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.product-picker-option:hover,
+.product-picker-option[aria-current="true"] {
+    color: var(--color-action);
+    background: var(--color-indigo-soft);
+}
+
+.product-picker-option:focus-visible {
+    outline-offset: -2px;
+}

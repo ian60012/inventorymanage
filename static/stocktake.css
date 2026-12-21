@@ -1,0 +1,284 @@
+.stocktake-entry {
+    --app-layout-inset: clamp(0.75rem, 2.5vw, 2rem);
+}
+
+.stocktake-entry > .container {
+    margin-top: clamp(0.85rem, 2vw, 1.5rem);
+    padding-inline: var(--app-layout-inset);
+}
+
+.stocktake-entry .card {
+    margin-bottom: 1.5rem;
+    padding: clamp(1rem, 2.5vw, 2rem) var(--app-layout-inset);
+}
+
+.stocktake-plan-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.25rem;
+}
+
+.stocktake-plan-header h1 {
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+}
+
+.stocktake-plan-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    margin-top: 0.75rem;
+    color: var(--color-muted);
+    font-size: 0.875rem;
+}
+
+.stocktake-audit-meta {
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-control);
+    background: var(--color-mist);
+}
+
+.stocktake-status-line,
+.stocktake-helper {
+    margin-top: 0.5rem;
+    color: var(--color-muted);
+    font-size: 0.875rem;
+}
+
+.stocktake-status {
+    background: var(--color-mist);
+    color: var(--color-muted);
+}
+
+.stocktake-status-counting {
+    background: var(--color-indigo-soft);
+    color: var(--color-action);
+}
+
+.stocktake-status-reviewing,
+.stocktake-entry .card .stocktake-apply {
+    background: var(--color-amber-soft);
+    color: var(--color-amber-ink);
+}
+
+.stocktake-status-completed,
+.stocktake-status-applied {
+    background: var(--color-mint-soft);
+    color: var(--color-mint-ink);
+}
+
+.stocktake-plan-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--color-action);
+    text-underline-offset: 0.2em;
+}
+
+.stocktake-list-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.stocktake-sheet h2 span {
+    margin-left: 0.3em;
+    color: var(--color-muted);
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+.stocktake-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.7rem 0;
+    margin-top: 0.65rem;
+    background: var(--color-cloud);
+}
+
+.stocktake-toolbar-sticky {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
+
+.stocktake-toolbar > label {
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.stocktake-toolbar select,
+.count-ledger input {
+    min-width: 0;
+    padding: 0.4rem 0.5rem;
+}
+
+.stocktake-toolbar .stocktake-save {
+    margin-left: auto;
+    box-shadow: var(--shadow-action);
+}
+
+.count-ledger {
+    margin-top: 0.5rem;
+    table-layout: fixed;
+    font-size: 0.875rem;
+}
+
+.count-ledger th,
+.count-ledger td {
+    padding: 0.55rem 0.4rem;
+    border-color: var(--color-mist);
+    white-space: normal;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+}
+
+.count-ledger thead th {
+    background: var(--color-indigo-soft);
+    color: var(--color-ink);
+}
+
+.count-ledger thead th:nth-child(1) { width: 29%; }
+.count-ledger thead th:nth-child(2) { width: 14%; }
+.count-ledger thead th:nth-child(3) { width: 24%; }
+.count-ledger thead th:nth-child(4) { width: 15%; }
+
+.count-ledger tbody tr:nth-child(even) {
+    background: rgb(241 245 249 / 38%);
+}
+
+.count-ledger .count-item {
+    background: transparent;
+    color: var(--color-ink);
+}
+
+.count-item span {
+    display: block;
+    margin-top: 0.1rem;
+    color: var(--color-muted);
+    font-size: 0.8rem;
+    font-weight: 400;
+}
+
+.count-book,
+.count-difference,
+.count-ledger input[type="number"] {
+    font-variant-numeric: tabular-nums;
+}
+
+.count-inputs {
+    display: flex;
+    align-items: end;
+    gap: 0.35rem;
+}
+
+.count-inputs label {
+    flex: 1;
+    min-width: 0;
+    color: var(--color-muted);
+    font-size: 0.75rem;
+}
+
+.count-inputs label span {
+    display: block;
+    margin-bottom: 0.15rem;
+}
+
+.count-ledger input {
+    width: 100%;
+    scroll-margin-top: 85px;
+}
+
+.count-ledger input[type="number"] {
+    appearance: textfield;
+    font-size: 1.125rem;
+    font-weight: 600;
+    text-align: right;
+}
+
+.count-ledger input[type="number"]::-webkit-inner-spin-button,
+.count-ledger input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.count-ledger input[readonly] {
+    background: var(--color-mist);
+}
+
+.count-loss {
+    color: var(--color-amber-ink);
+}
+
+.count-match {
+    color: var(--color-mint-ink);
+}
+
+.stocktake-empty {
+    padding-block: 1rem;
+}
+
+@media (max-width: 700px) {
+    .count-ledger,
+    .count-ledger tbody {
+        display: block;
+    }
+
+    .count-ledger thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .count-ledger tbody tr {
+        display: grid;
+        grid-template-areas: "item item" "book diff" "actual actual" "note note";
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem 0.75rem;
+        margin-top: 0.75rem;
+        padding: 0.75rem;
+        border-radius: var(--radius-control);
+        background: rgb(241 245 249 / 60%);
+    }
+
+    .count-ledger th,
+    .count-ledger td {
+        padding: 0;
+        border: 0;
+    }
+
+    .count-ledger .count-item {
+        grid-area: item;
+        padding-bottom: 0.5rem;
+    }
+
+    .count-book { grid-area: book; }
+    .count-difference { grid-area: diff; }
+    .count-actual { grid-area: actual; }
+    .count-note { grid-area: note; }
+
+    .count-ledger td::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 0.15rem;
+        color: var(--color-muted);
+        font-size: 0.75rem;
+        font-weight: 650;
+    }
+}
+
+@media (max-width: 400px) {
+    .stocktake-toolbar select {
+        font-size: 0.875rem;
+    }
+
+    .stocktake-toolbar .stocktake-save {
+        padding-inline: 0.55rem;
+    }
+}

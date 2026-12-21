@@ -1,0 +1,50 @@
+{% macro search_controls() %}
+<div class="raw-search-tools" data-raw-search-tools hidden>
+    <label>
+        快速搜索
+        <input type="search" data-raw-search-input placeholder="物料编码、名称或规格">
+    </label>
+    <p data-raw-search-summary role="status"></p>
+</div>
+{% endmacro %}
+
+{% macro picker(items_by_prefix, existing_item_ids=none) %}
+<fieldset class="raw-material-picker" data-raw-search>
+    <legend>选择原材料</legend>
+    {% if items_by_prefix %}
+    {{ search_controls() }}
+    <div class="raw-picker-list">
+        {% for prefix, items in items_by_prefix.items() %}
+        <div class="raw-picker-group" data-raw-search-group>
+            <details>
+                <summary>{{ prefix }} <small data-raw-group-count>{{ items|length }} 个</small></summary>
+                {% for item in items %}
+                {% set in_plan = existing_item_ids is not none and item.id in existing_item_ids %}
+                <label class="raw-picker-item" data-raw-search-row
+                       data-raw-search-text="{{ [item.item_code, item.name, item.spec, item.unit]|select|join(' ') }}">
+                    <input type="checkbox" name="selected_items" value="{{ item.id }}"{% if in_plan %} disabled{% endif %}>
+                    <span>
+                        <strong>{{ item.item_code }}</strong> {{ item.name }}
+                        <small>{{ [item.spec, item.unit]|select|join(' / ') }}{% if in_plan %} · 已在本计划中{% endif %}</small>
+                    </span>
+                </label>
+                {% endfor %}
+            </details>
+            <label class="raw-picker-group-control" data-raw-search-group-control hidden>
+                <input type="checkbox" aria-label="选择 {{ prefix }} 组的搜索结果">
+                选择本组
+            </label>
+        </div>
+        {% endfor %}
+    </div>
+    <p data-raw-search-empty hidden>没有符合搜索条件的原材料。</p>
+    {% if existing_item_ids is not none %}
+    <p data-raw-selection-error role="alert" hidden>请至少选择一种原材料。</p>
+    {% endif %}
+    {% elif existing_item_ids is none %}
+    <p>暂无原材料。{% if current_user.is_admin() %}<a href="{{ url_for('raw_material.item_new') }}">新增原材料</a>{% endif %}</p>
+    {% else %}
+    <p>暂无可用原材料。</p>
+    {% endif %}
+</fieldset>
+{% endmacro %}

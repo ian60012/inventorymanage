@@ -1,0 +1,73 @@
+{% macro tag_filter(sku_tags) -%}
+    {% if sku_tags %}
+    <label class="sku-filter" data-sku-enhanced hidden>
+        <span>SKU 标签</span>
+        <select data-sku-filter>
+            <option value="">全部标签</option>
+            {% for tag in sku_tags %}
+            <option value="{{ tag.id }}">{{ tag.name }}</option>
+            {% endfor %}
+        </select>
+    </label>
+    {% endif %}
+{%- endmacro %}
+
+{% macro product_search() -%}
+    <label class="sku-filter sku-search" data-sku-enhanced hidden>
+        <span>搜索产品</span>
+        <input type="search" data-sku-search autocomplete="off" autocapitalize="off" spellcheck="false"
+               placeholder="编码、名称、规格、箱规或标签">
+    </label>
+{%- endmacro %}
+
+{% macro product_search_text(item) -%}
+    {%- set fields = [item.item_code, item.name, item.spec, item.pack_info, item.base_unit] -%}
+    {{- (fields + (item.sku_tags|map(attribute='name')|list))|select|join(' ') -}}
+{%- endmacro %}
+
+{% macro product_picker(items_by_prefix, sku_tags, existing_item_ids=[], import_url=none) %}
+<fieldset class="sku-picker" data-sku-stocktake>
+    <legend>选择产品</legend>
+    {% if items_by_prefix %}
+    <div class="sku-picker-tools">
+        {{ product_search() }}
+        {{ tag_filter(sku_tags) }}
+        <label class="sku-checkbox-label" data-sku-enhanced hidden>
+            <input type="checkbox" data-sku-select-all>
+            全选筛选结果
+        </label>
+        <p class="sku-filter-note" data-sku-summary data-sku-enhanced aria-live="polite" hidden></p>
+    </div>
+    <div class="sku-picker-list">
+        {% for prefix, items in items_by_prefix.items() %}
+        <div class="sku-prefix-group" data-sku-group>
+            <details>
+                <summary>{{ prefix }} <span data-sku-group-count>{{ items|length }} 个产品</span></summary>
+                {% for item in items %}
+                <label class="sku-picker-item" data-sku-row data-sku-tags="{{ item.sku_tags|map(attribute='id')|join(' ') }}"
+                       data-sku-search-text="{{ product_search_text(item) }}">
+                    <input type="checkbox" name="selected_items" value="{{ item.id }}"
+                           {% if item.id in existing_item_ids %}disabled{% endif %}>
+                    <span>
+                        <strong>{{ item.item_code }} {{ item.name }}</strong>
+                        {% if item.spec %}<small>{{ item.spec }}</small>{% endif %}
+                        {% if item.id in existing_item_ids %}<small>已在本计划中</small>{% endif %}
+                    </span>
+                </label>
+                {% endfor %}
+            </details>
+            <label class="sku-checkbox-label sku-prefix-select" data-sku-enhanced hidden>
+                <input type="checkbox" data-sku-select-group aria-label="选择 {{ prefix }} 组筛选结果">
+                选择本组
+            </label>
+        </div>
+        {% endfor %}
+        <p class="sku-filter-note" data-sku-empty hidden>没有匹配当前筛选的产品。</p>
+    </div>
+    {% else %}
+    <p class="sku-filter-note">
+        暂无可用产品。{% if import_url %}请先<a href="{{ import_url }}">导入产品</a>。{% endif %}
+    </p>
+    {% endif %}
+</fieldset>
+{% endmacro %}

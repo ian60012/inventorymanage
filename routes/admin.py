@@ -3,6 +3,7 @@
 """
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, current_app, send_file
 from flask_login import login_required, current_user
+from sqlalchemy.orm import selectinload
 from werkzeug.utils import secure_filename
 from extensions import db
 from models import (
@@ -14,6 +15,7 @@ from datetime import datetime, date
 from utils.excel_importer import import_items_from_excel
 from utils.template_generator import generate_import_template, TEMPLATE_DOWNLOAD_FILENAME
 from utils.stocktake_exporter import export_stocktake_to_excel
+from utils.sku_tags import apply_sku_tag_filter, sku_tag_choices, sku_tag_id_from_query
 from utils.inventory_helpers import (
     get_or_create_item_inventory, get_or_create_zone_inventory,
     apply_movement, apply_movement_zone, apply_transfer,
@@ -323,8 +325,9 @@ def items_list():
     per_page = 50
     search = request.args.get('search', '').strip()
     status = request.args.get('status', '').strip()
+    sku_tag_id = sku_tag_id_from_query(request.args.get('sku_tag_id'))
 
-    q = Item.query
+    q = Item.query.options(selectinload(Item.sku_tags))
     if search:
         q = q.filter(db.or_(
             Item.item_code.ilike(f'%{search}%'),
@@ -335,11 +338,14 @@ def items_list():
     elif status == 'inactive':
         q = q.filter_by(is_active=False)
 
-    items = q.order_by(Item.item_code).paginate(
+    items = apply_sku_tag_filter(q, sku_tag_id).order_by(Item.item_code).paginate(
         page=page, per_page=per_page, error_out=False
     )
 
-    return render_template('admin/items_list.html', items=items, search=search, status=status)
+    return render_template(
+        'admin/items_list.html', items=items, search=search, status=status,
+        sku_tags=sku_tag_choices(), sku_tag_id=sku_tag_id,
+    )
 
 @bp.route('/items/<int:item_id>/edit', methods=['GET', 'POST'])
 @admin_required
@@ -429,7 +435,7 @@ def in_out_docs_list():
     per_page = 20
     docs_page = q.paginate(page=page, per_page=per_page, error_out=False)
     locations = Location.query.filter_by(is_active=True).order_by(Location.name).all()
-    items = Item.query.filter_by(is_active=True).order_by(Item.item_code).all()
+    items = Item.query.filter_by(is_active=True).options(selectinload(Item.sku_tags)).order_by(Item.item_code).all()
     users = User.query.filter_by(is_active=True).order_by(User.username).all()
     return render_template(
         'admin/in_out_docs_list.html',
@@ -444,6 +450,7 @@ def in_out_docs_list():
         location_id=location_id,
         created_by_id=created_by_id,
         item_id=item_id,
+        sku_tags=sku_tag_choices(),
     )
 
 @bp.route('/in-out-docs/in/new', methods=['GET', 'POST'])
@@ -452,7 +459,7 @@ def in_out_doc_new_in():
     """新建入库单：入库单号自动生成 日期-序号，可选填 INVOICE NUMBER，整单一个库区"""
     locations = Location.query.filter_by(is_active=True).order_by(Location.name).all()
     default_zone = Location.query.filter_by(name='HQ Freezer').first() or (locations[0] if locations else None)
-    items = Item.query.filter_by(is_active=True).order_by(Item.item_code).all()
+    items = Item.query.filter_by(is_active=True).options(selectinload(Item.sku_tags)).order_by(Item.item_code).all()
     if request.method == 'POST':
         location_id = request.form.get('location_id', type=int)
         doc_date_str = request.form.get('doc_date')
@@ -509,6 +516,7 @@ def in_out_doc_new_in():
         locations=locations,
         default_location_id=default_zone.id if default_zone else None,
         items=items,
+        sku_tags=sku_tag_choices(),
         today=today,
     )
 
@@ -518,7 +526,7 @@ def in_out_doc_new_out():
     """新建出库单：出库单号手动输入（INVOICE NUMBER），整单一个库区"""
     locations = Location.query.filter_by(is_active=True).order_by(Location.name).all()
     default_zone = Location.query.filter_by(name='HQ Freezer').first() or (locations[0] if locations else None)
-    items = Item.query.filter_by(is_active=True).order_by(Item.item_code).all()
+    items = Item.query.filter_by(is_active=True).options(selectinload(Item.sku_tags)).order_by(Item.item_code).all()
     if request.method == 'POST':
         doc_no = (request.form.get('doc_no') or '').strip()
         location_id = request.form.get('location_id', type=int)
@@ -578,6 +586,7 @@ def in_out_doc_new_out():
         locations=locations,
         default_location_id=None,  # 出库单库区默认空置，避免误选
         items=items,
+        sku_tags=sku_tag_choices(),
         today=today,
     )
 
@@ -605,7 +614,7 @@ def transfers_list():
 def transfer_new():
     """新建挪库：选择源库区、目标库区，多行产品+数量+备注"""
     locations = Location.query.filter_by(is_active=True).order_by(Location.name).all()
-    items = Item.query.filter_by(is_active=True).order_by(Item.item_code).all()
+    items = Item.query.filter_by(is_active=True).options(selectinload(Item.sku_tags)).order_by(Item.item_code).all()
     if request.method == 'POST':
         from_location_id = request.form.get('from_location_id', type=int)
         to_location_id = request.form.get('to_location_id', type=int)
@@ -638,19 +647,28 @@ def transfer_new():
         db.session.commit()
         flash(f'已登记 {count} 条挪库', 'success')
         return redirect(url_for('admin.transfers_list'))
-    return render_template('admin/transfer_new.html', locations=locations, items=items)
+    return render_template('admin/transfer_new.html', locations=locations, items=items, sku_tags=sku_tag_choices())
 
 # ========== 库区库存报表 ==========
+
+def _filter_zone_items(query, sku_tag_id, search):
+    if search:
+        term = f'%{search}%'
+        query = query.filter(db.or_(Item.item_code.ilike(term), Item.name.ilike(term)))
+    return apply_sku_tag_filter(query, sku_tag_id)
+
 
 @bp.route('/zone-inventory')
 @manager_required
 def zone_inventory_report():
     """按库区汇总库存"""
+    sku_tag_id = sku_tag_id_from_query(request.args.get('sku_tag_id'))
+    search = request.args.get('search', '').strip()
     locations = Location.query.filter_by(is_active=True).order_by(Location.name).all()
     # 每个库区下 (item, zone_inv)，无库存的品项也列出（zone_inv 为 None）
     result = []
     for loc in locations:
-        rows = (
+        query = (
             db.session.query(Item, ItemZoneInventory)
             .outerjoin(
                 ItemZoneInventory,
@@ -658,10 +676,13 @@ def zone_inventory_report():
             )
             .filter(Item.is_active == True)
             .order_by(Item.item_code)
-            .all()
         )
+        rows = _filter_zone_items(query, sku_tag_id, search).all()
         result.append((loc, rows))
-    return render_template('admin/zone_inventory_report.html', result=result, locations=locations)
+    return render_template(
+        'admin/zone_inventory_report.html', result=result,
+        sku_tags=sku_tag_choices(), sku_tag_id=sku_tag_id, search=search,
+    )
 
 # ========== 导出 ==========
 
@@ -724,7 +745,7 @@ def _export_transfers_excel():
     buf.seek(0)
     return buf
 
-def _export_zone_inventory_excel():
+def _export_zone_inventory_excel(sku_tag_id=None, search=''):
     """导出库区库存报表"""
     from openpyxl import Workbook
     wb = Workbook()
@@ -735,7 +756,13 @@ def _export_zone_inventory_excel():
         ws.cell(row=1, column=col, value=h)
     row = 2
     for loc in Location.query.filter_by(is_active=True).order_by(Location.name).all():
-        for zi in ItemZoneInventory.query.filter_by(location_id=loc.id).join(Item).filter(Item.is_active == True).order_by(Item.item_code).all():
+        query = (
+            ItemZoneInventory.query.filter_by(location_id=loc.id)
+            .join(Item)
+            .filter(Item.is_active == True)
+            .order_by(Item.item_code)
+        )
+        for zi in _filter_zone_items(query, sku_tag_id, search):
             ws.cell(row=row, column=1, value=loc.name)
             ws.cell(row=row, column=2, value=zi.item.item_code)
             ws.cell(row=row, column=3, value=zi.item.name)
@@ -785,8 +812,10 @@ def export_transfers():
 @manager_required
 def export_zone_inventory():
     """导出库区库存报表"""
+    sku_tag_id = sku_tag_id_from_query(request.args.get('sku_tag_id'))
+    search = request.args.get('search', '').strip()
     try:
-        buf = _export_zone_inventory_excel()
+        buf = _export_zone_inventory_excel(sku_tag_id, search)
         return send_file(
             buf,
             mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -795,7 +824,7 @@ def export_zone_inventory():
         )
     except Exception as e:
         flash(f'导出失败: {str(e)}', 'error')
-        return redirect(url_for('admin.zone_inventory_report'))
+        return redirect(url_for('admin.zone_inventory_report', sku_tag_id=sku_tag_id, search=search))
 
 @bp.route('/inventory/adjust', methods=['GET', 'POST'])
 @login_required
@@ -836,13 +865,22 @@ def inventory_adjust():
         flash(f'已调整账面：{item.item_code} → 箱{new_case} 包{new_inner}', 'success')
         return redirect(url_for('admin.inventory_adjust'))
     
-    items = Item.query.filter_by(is_active=True).order_by(Item.item_code).all()
+    items = Item.query.filter_by(is_active=True).options(selectinload(Item.sku_tags)).order_by(Item.item_code).all()
     for item in items:
         get_or_create_item_inventory(item.id)
     db.session.commit()
-    return render_template('admin/inventory_adjust.html', items=items)
+    return render_template('admin/inventory_adjust.html', items=items, sku_tags=sku_tag_choices())
 
 # ========== 盘点功能 ==========
+
+def _stocktake_items_by_prefix():
+    items = Item.query.filter_by(is_active=True).options(selectinload(Item.sku_tags)).order_by(Item.item_code).all()
+    items_by_prefix = {}
+    for item in items:
+        prefix = item.item_code.split('-')[0] if '-' in item.item_code else item.item_code[:3]
+        items_by_prefix.setdefault(prefix, []).append(item)
+    return items_by_prefix
+
 
 @bp.route('/stocktakes')
 @login_required
@@ -905,15 +943,13 @@ def new_stocktake():
         flash('盘点计划已创建', 'success')
         return redirect(url_for('admin.stocktake_detail', plan_id=plan.id))
     
-    items = Item.query.filter_by(is_active=True).order_by(Item.item_code).all()
     locations = Location.query.filter_by(is_active=True).order_by(Location.name).all()
-    items_by_prefix = {}
-    for item in items:
-        prefix = item.item_code.split('-')[0] if '-' in item.item_code else item.item_code[:3]
-        if prefix not in items_by_prefix:
-            items_by_prefix[prefix] = []
-        items_by_prefix[prefix].append(item)
-    return render_template('admin/new_stocktake.html', items_by_prefix=items_by_prefix, locations=locations)
+    return render_template(
+        'admin/new_stocktake.html',
+        items_by_prefix=_stocktake_items_by_prefix(),
+        locations=locations,
+        sku_tags=sku_tag_choices(),
+    )
 
 @bp.route('/stocktakes/<int:plan_id>')
 @login_required
@@ -923,6 +959,7 @@ def stocktake_detail(plan_id):
     plan = StocktakePlan.query.get_or_404(plan_id)
     lines = StocktakeLine.query.filter_by(plan_id=plan_id)\
         .join(Item).join(Location)\
+        .options(selectinload(StocktakeLine.item).selectinload(Item.sku_tags))\
         .order_by(Location.name, Item.item_code).all()
 
     # 查詢套用紀錄
@@ -944,7 +981,13 @@ def stocktake_detail(plan_id):
             except (json.JSONDecodeError, TypeError, AttributeError):
                 continue
 
-    return render_template('admin/stocktake_detail.html', plan=plan, lines=lines, apply_record=apply_record)
+    return render_template(
+        'admin/stocktake_detail.html',
+        plan=plan,
+        lines=lines,
+        apply_record=apply_record,
+        sku_tags=sku_tag_choices(),
+    )
 
 @bp.route('/stocktakes/<int:plan_id>/update_count', methods=['POST'])
 @login_required
@@ -1113,19 +1156,12 @@ def add_stocktake_lines(plan_id):
             flash(f'已添加 {added_count} 条盘点行', 'success')
         return redirect(url_for('admin.stocktake_detail', plan_id=plan_id))
     
-    items = Item.query.filter_by(is_active=True).order_by(Item.item_code).all()
-    existing_item_ids = {line.item_id for line in plan.lines}
-    items_by_prefix = {}
-    for item in items:
-        prefix = item.item_code.split('-')[0] if '-' in item.item_code else item.item_code[:3]
-        if prefix not in items_by_prefix:
-            items_by_prefix[prefix] = []
-        items_by_prefix[prefix].append(item)
     return render_template(
         'admin/add_stocktake_lines.html',
         plan=plan,
-        items_by_prefix=items_by_prefix,
-        existing_item_ids=existing_item_ids,
+        items_by_prefix=_stocktake_items_by_prefix(),
+        existing_item_ids={line.item_id for line in plan.lines},
+        sku_tags=sku_tag_choices(),
     )
 
 @bp.route('/stocktakes/<int:plan_id>/export')

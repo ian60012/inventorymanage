@@ -46,13 +46,14 @@ def load_user(user_id):
     return User.query.get(int(user_id))
 
 # Import routes
-from routes import main, admin, auth, raw_material
+from routes import main, admin, auth, raw_material, sku_tags
 
 # Register blueprints
 app.register_blueprint(main.bp)
 app.register_blueprint(admin.bp, url_prefix='/admin')
 app.register_blueprint(auth.bp, url_prefix='/auth')
 app.register_blueprint(raw_material.bp, url_prefix='/admin/raw-materials')
+app.register_blueprint(sku_tags.bp, url_prefix='/admin/sku-tags')
 
 # Register Jinja2 filters for timezone conversion
 from utils.timezone_utils import format_datetime_melbourne

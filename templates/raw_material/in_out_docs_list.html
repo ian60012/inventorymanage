@@ -5,10 +5,10 @@
 {% block content %}
 <div class="card">
     <h1>原材料出入库单</h1>
-    <p style="margin-top: 1rem; color: #666;">按单号、日期、类型筛选。</p>
+    <p style="margin-top: 1rem; color: var(--color-muted);">按单号、日期、类型筛选。</p>
 
     <div class="btn-row" style="margin-top: 1rem;">
-        <a href="{{ url_for('raw_material.in_out_doc_new_in') }}" class="btn btn-success">新建入库单</a>
+        <a href="{{ url_for('raw_material.in_out_doc_new_in') }}" class="btn">新建入库单</a>
         <a href="{{ url_for('raw_material.in_out_doc_new_out') }}" class="btn">新建出库单</a>
     </div>
 
@@ -58,7 +58,7 @@
             {% for doc in docs_page.items %}
             <tr>
                 <td data-label="单号">{{ doc.doc_no }}</td>
-                <td data-label="类型">{% if doc.doc_type == 'in' %}<span style="color: #27ae60;">入库</span>{% else %}<span style="color: #e67e22;">出库</span>{% endif %}</td>
+                <td data-label="类型">{% if doc.doc_type == 'in' %}<span class="status-chip status-chip-success">入库</span>{% else %}<span class="status-chip">出库</span>{% endif %}</td>
                 <td data-label="日期">{{ doc.doc_date.strftime('%Y-%m-%d') if doc.doc_date else '-' }}</td>
                 <td data-label="建立人">{{ doc.created_by.username if doc.created_by else '-' }}</td>
                 <td data-label="建立时间">{{ doc.created_at|melbourne_time if doc.created_at else '-' }}</td>

@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block title %}SKU 标签 - 库存管理系统{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='sku-tags.css') }}">
+{% endblock %}
+
+{% block content %}
+<main class="sku-tags">
+    <header class="sku-tag-heading">
+        <div>
+            <h1>SKU 标签</h1>
+            <p>按商家归类成品，用于查库存和盘点。同一 SKU 可以加入多个标签。</p>
+        </div>
+        <a class="btn btn-secondary" href="{{ url_for('admin.items_list') }}">查看产品列表</a>
+    </header>
+
+    <div class="sku-tag-layout">
+        <section class="card sku-tag-sidebar" aria-labelledby="tag-list-title">
+            <h2 id="tag-list-title">商家标签</h2>
+            {% if tags %}
+            <nav aria-label="商家标签">
+                {% for tag in tags %}
+                <a href="{{ url_for('sku_tags.manage', tag_id=tag.id) }}" {% if active_tag.id == tag.id %}aria-current="page"{% endif %}>
+                    <span>{{ tag.name }}</span><span>{{ tag.items|length }} 项</span>
+                </a>
+                {% endfor %}
+            </nav>
+            {% endif %}
+            <form method="post" action="{{ url_for('sku_tags.manage') }}">
+                {{ csrf_form.csrf_token(id='create-tag-csrf') }}
+                <div class="form-group">
+                    <label for="new-tag-name">新标签名称</label>
+                    <input id="new-tag-name" name="name" type="text" required maxlength="60" placeholder="例如 HDL">
+                </div>
+                <button class="btn" type="submit">创建标签</button>
+            </form>
+        </section>
+
+        <section class="card sku-tag-members" aria-labelledby="tag-members-title">
+            {% if active_tag %}
+            <div class="sku-tag-heading">
+                <h2 id="tag-members-title">{{ active_tag.name }} 的成品</h2>
+                <a href="{{ url_for('admin.zone_inventory_report', sku_tag_id=active_tag.id) }}">查看该标签库存</a>
+            </div>
+            <form id="sku-tag-members-form" method="post" action="{{ url_for('sku_tags.update', tag_id=active_tag.id) }}">
+                {{ csrf_form.csrf_token(id='update-tag-csrf') }}
+                <input type="hidden" name="revision" value="{{ active_tag.revision }}">
+                <div class="form-group">
+                    <label for="edit-tag-name">标签名称</label>
+                    <input id="edit-tag-name" name="name" type="text" required maxlength="60" value="{{ active_tag.name }}">
+                </div>
+
+                {% if items %}
+                <div class="sku-tag-search" hidden>
+                    <div class="form-group">
+                        <label for="sku-tag-search">查找成品</label>
+                        <input id="sku-tag-search" type="search" placeholder="搜索 SKU 编码或名称">
+                    </div>
+                    <div class="form-group">
+                        <label for="sku-tag-filter">按已有标签筛选</label>
+                        <select id="sku-tag-filter">
+                            <option value="">全部标签</option>
+                            {% for tag in tags %}
+                            <option value="{{ tag.id }}">{{ tag.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="sku-tag-products" role="group" aria-label="选择要加入标签的成品">
+                    {% for item in items %}
+                    <label class="sku-tag-product" data-sku-tags="{{ item.sku_tags | map(attribute='id') | join(' ') }}">
+                        <input type="checkbox" name="selected_items" value="{{ item.id }}" {% if item.id in selected_ids %}checked{% endif %}>
+                        <span>
+                            <strong>{{ item.item_code }}</strong>
+                            <span>{{ item.name }}</span>
+                        </span>
+                        {% if not item.is_active %}<small class="status-chip status-chip-warning">已停用</small>{% endif %}
+                    </label>
+                    {% endfor %}
+                    <p class="sku-tag-no-results" hidden>没有符合搜索条件的成品。</p>
+                </div>
+                <div class="sku-tag-bulk" hidden>
+                    <button type="button" class="btn btn-secondary" data-set-visible="true">勾选搜索结果</button>
+                    <button type="button" class="btn btn-secondary" data-set-visible="false">取消勾选搜索结果</button>
+                    <span id="sku-tag-selection" aria-live="polite"></span>
+                </div>
+                {% else %}
+                <p class="sku-tag-empty">暂无成品 SKU。</p>
+                {% endif %}
+                <div class="sku-tag-actions">
+                    <button class="btn" type="submit">保存标签</button>
+                </div>
+            </form>
+            {% else %}
+            <h2 id="tag-members-title">选择成品</h2>
+            <p class="sku-tag-empty">先创建商家标签，再勾选要加入的成品。</p>
+            {% endif %}
+        </section>
+    </div>
+</main>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='sku-tags.js') }}" defer></script>
+{% endblock %}

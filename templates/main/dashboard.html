@@ -1,199 +1,197 @@
 {% extends "base.html" %}
 
-{% block title %}仪表板 - 库存管理系统{% endblock %}
+{% block title %}库存工作台 - 库存管理系统{% endblock %}
+{% block body_class %}inventory-dashboard{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+{% endblock %}
+
+{% macro quantity(value) -%}
+    {%- if value is none -%}
+        —
+    {%- elif 0 < value < 0.001 -%}
+        &lt;0.001
+    {%- elif -0.001 < value < 0 -%}
+        &gt;-0.001
+    {%- else -%}
+        {{- ('%.3f'|format(value)).rstrip('0').rstrip('.') -}}
+    {%- endif -%}
+{%- endmacro %}
+
+{% macro shortage(item, count, target, unit, edit_endpoint, packing='') %}
+<li class="shortage-row">
+    <div class="shortage-item">
+        {% if current_user.is_admin() %}
+        <a href="{{ url_for(edit_endpoint, item_id=item.id) }}">{{ item.name }}</a>
+        {% else %}
+        <strong>{{ item.name }}</strong>
+        {% endif %}
+        <span>{{ item.item_code }}{% if packing %} / {{ packing }}{% endif %}</span>
+    </div>
+    <div class="shortage-stock">
+        <p>账面 <strong>{{ quantity(count) }}</strong> / 安全库存 {{ quantity(target) }} {{ unit }}</p>
+        {% if target > 0 %}
+        <meter min="0" max="{{ target }}" value="{{ [count, 0]|max }}" aria-label="{{ item.name }}账面库存相对安全库存"></meter>
+        {% endif %}
+    </div>
+    <span class="shortage-gap">缺 {{ quantity(target - count) }} {{ unit }}</span>
+</li>
+{% endmacro %}
+
+{% macro ledger(title, section_id, movements, is_raw=false) %}
+{% set movement_labels = {'in': '入库', 'out': '出库', 'adjustment': '调整', 'transfer': '挪库'} %}
+<section class="workbench-panel ledger" aria-labelledby="{{ section_id }}">
+    <header class="panel-header">
+        <h2 id="{{ section_id }}">{{ title }}</h2>
+        {% if is_raw %}
+        <a href="{{ url_for('raw_material.movements') }}">查看原材料流水</a>
+        {% elif current_user.is_manager() %}
+        <a href="{{ url_for('admin.in_out_docs_list') }}">查看成品出入库单</a>
+        {% endif %}
+    </header>
+    {% if movements %}
+    <div class="ledger-scroll" tabindex="0" role="region" aria-labelledby="{{ section_id }}">
+        <table>
+            <thead>
+                <tr><th scope="col">品项</th><th scope="col">类型</th><th scope="col">数量</th><th scope="col">时间</th></tr>
+            </thead>
+            <tbody>
+                {% for movement in movements %}
+                <tr>
+                    <th scope="row">
+                        {% if movement.item %}
+                        {{ movement.item.name }}<small>{{ movement.item.item_code }}</small>
+                        {% else %}
+                        —
+                        {% endif %}
+                    </th>
+                    <td><span class="workbench-status status-{{ movement.movement_type }}">{{ movement_labels.get(movement.movement_type, '调整') }}</span></td>
+                    <td>
+                        {% if is_raw %}
+                        {{ quantity(movement.quantity) }} {{ movement.item.unit if movement.item else '' }}
+                        {% else %}
+                        {{ movement.qty_case }} 箱 / {{ movement.qty_inner }} 包
+                        {% endif %}
+                    </td>
+                    <td>{{ movement.created_at|melbourne_time('%Y-%m-%d %H:%M') }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="workbench-empty">暂无出入库流水。</p>
+    {% endif %}
+</section>
+{% endmacro %}
 
 {% block content %}
-<div class="card">
-    <h1>这是一款由AI生成的库存管理系统</h1>
-    <p style="margin-top: 1rem;">当前用户: {{ current_user.username }} ({{ current_user.role }})</p>
-</div>
+{% set stocktake_labels = {'draft': '草稿', 'counting': '盘点中', 'reviewing': '审核中', 'completed': '已完成', 'applied': '已套用'} %}
+<main class="workbench">
+    <header class="workbench-header">
+        <h1>库存工作台</h1>
+        <div class="workbench-actions">
+            {% if current_user.is_manager() %}
+            <a class="btn btn-secondary" href="{{ url_for('admin.in_out_docs_list') }}">成品出入库单</a>
+            {% endif %}
+            <a class="btn" href="{{ url_for('admin.new_stocktake') }}">新建盘点计划</a>
+        </div>
+    </header>
 
-<div class="card">
-    <h2>快捷操作</h2>
-    <div style="margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem;">
-        <a href="{{ url_for('admin.movements') }}" class="btn">出入库登记</a>
-        <a href="{{ url_for('admin.stocktakes_list') }}" class="btn">盘点计划</a>
-        <a href="{{ url_for('admin.new_stocktake') }}" class="btn">新建盘点计划</a>
+    <div class="workbench-grid{% if not current_user.is_manager() %} workbench-grid-single{% endif %}">
         {% if current_user.is_manager() %}
-        <a href="{{ url_for('admin.inventory_adjust') }}" class="btn">手动调整账面</a>
-        <a href="{{ url_for('admin.items_list') }}" class="btn">产品列表</a>
-        <span class="desktop-only" style="margin: 0 0.25rem; color: #ccc;">|</span>
-        <a href="{{ url_for('raw_material.in_out_docs_list') }}" class="btn" style="background-color: #e67e22;">原材料出入库</a>
-        <a href="{{ url_for('raw_material.items_list') }}" class="btn" style="background-color: #e67e22;">原材料列表</a>
+        <section class="workbench-panel shortage-board" aria-labelledby="shortages">
+            <header class="panel-header">
+                <div>
+                    <h2 id="shortages">补货预警</h2>
+                    <p>账面低于安全库存，按缺口排序。每类最多显示 15 项。</p>
+                </div>
+            </header>
+
+            <section class="shortage-group" aria-labelledby="finished-shortages">
+                <header class="shortage-heading">
+                    <h3 id="finished-shortages">成品 <span>{{ low_stock_items|length }} 项</span></h3>
+                    <a href="{{ url_for('admin.items_list') }}">成品列表</a>
+                </header>
+                {% if low_stock_items %}
+                <ul class="shortage-list">
+                    {% for row in low_stock_items %}
+                    {{ shortage(row.item, row.total_packs, row.safety_stock, '包', 'admin.edit_item', row.book_case ~ ' 箱 ' ~ row.book_inner ~ ' 包') }}
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="workbench-empty">暂无低于安全库存的成品。</p>
+                {% endif %}
+            </section>
+
+            <section class="shortage-group" aria-labelledby="raw-shortages">
+                <header class="shortage-heading">
+                    <h3 id="raw-shortages">原材料 <span>{{ raw_low_stock_items|length }} 项</span></h3>
+                    <a href="{{ url_for('raw_material.items_list') }}">原材料列表</a>
+                </header>
+                {% if raw_low_stock_items %}
+                <ul class="shortage-list">
+                    {% for row in raw_low_stock_items %}
+                    {{ shortage(row.item, row.quantity, row.safety_stock, row.item.unit, 'raw_material.item_edit') }}
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="workbench-empty">暂无低于安全库存的原材料。</p>
+                {% endif %}
+            </section>
+        </section>
         {% endif %}
-        {% if current_user.is_admin() %}
-        <a href="{{ url_for('admin.users_list') }}" class="btn">用户管理</a>
-        <a href="{{ url_for('admin.create_user') }}" class="btn">开设账户</a>
-        <a href="{{ url_for('admin.import_initial_stocktake') }}" class="btn">导入Excel</a>
-        {% endif %}
-    </div>
-</div>
 
-{% if current_user.is_manager() and low_stock_items %}
-<div class="card" style="border-left: 4px solid #e74c3c;">
-    <h2>⚠ 成品最低库存预警（{{ low_stock_items|length }} 项）</h2>
-    <p style="color: #666; font-size: 0.9rem;">当前账面总包数低于安全库存的品项</p>
-    <div class="table-wrap">
-    <table style="margin-top: 1rem;">
-        <thead>
-            <tr>
-                <th>物料编码</th>
-                <th>名称</th>
-                <th>账面（箱/包）</th>
-                <th>总包数</th>
-                <th>最低库存（包）</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for row in low_stock_items %}
-            <tr>
-                <td><a href="{{ url_for('admin.edit_item', item_id=row.item.id) }}">{{ row.item.item_code }}</a></td>
-                <td>{{ row.item.name }}</td>
-                <td>{{ row.book_case }} / {{ row.book_inner }}</td>
-                <td>{{ row.total_packs }}</td>
-                <td>{{ row.safety_stock|round(1) }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    </div>
-    <p style="margin-top: 1rem;">
-        <a href="{{ url_for('admin.items_list') }}" class="btn">查看全部产品</a>
-    </p>
-</div>
-{% endif %}
+        <div class="workbench-side">
+            <section class="workbench-panel stocktake-panel" aria-labelledby="recent-stocktakes">
+                <header class="panel-header">
+                    <h2 id="recent-stocktakes">最近盘点计划</h2>
+                    <a href="{{ url_for('admin.stocktakes_list') }}">全部计划</a>
+                </header>
+                {% if recent_stocktakes %}
+                <ul class="stocktake-list">
+                    {% for plan in recent_stocktakes %}
+                    <li>
+                        <div>
+                            <a href="{{ url_for('admin.stocktake_detail', plan_id=plan.id) }}">{{ plan.name }}</a>
+                            <span>创建于 {{ plan.created_at|melbourne_time('%Y-%m-%d %H:%M') }}</span>
+                        </div>
+                        <span class="workbench-status status-{{ plan.status }}">{{ stocktake_labels.get(plan.status, '状态未知') }}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="workbench-empty">暂无盘点计划。</p>
+                {% endif %}
+            </section>
 
-{% if current_user.is_manager() and raw_low_stock_items %}
-<div class="card" style="border-left: 4px solid #e67e22;">
-    <h2>⚠ 原材料库存预警（{{ raw_low_stock_items|length }} 项）</h2>
-    <p style="color: #666; font-size: 0.9rem;">当前帐面低于安全库存的原材料</p>
-    <div class="table-wrap">
-    <table style="margin-top: 1rem;">
-        <thead>
-            <tr>
-                <th>物料编码</th>
-                <th>名称</th>
-                <th>当前帐面</th>
-                <th>安全库存</th>
-                <th>单位</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for row in raw_low_stock_items %}
-            <tr>
-                <td><a href="{{ url_for('raw_material.item_edit', item_id=row.item.id) }}">{{ row.item.item_code }}</a></td>
-                <td>{{ row.item.name }}</td>
-                <td>{{ row.quantity }}</td>
-                <td>{{ row.safety_stock }}</td>
-                <td>{{ row.item.unit }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+            <nav class="workbench-panel quick-links" aria-labelledby="warehouse-actions">
+                <header class="panel-header">
+                    <h2 id="warehouse-actions">库存操作</h2>
+                </header>
+                <div>
+                    {% if current_user.is_manager() %}
+                    <a href="{{ url_for('admin.zone_inventory_report') }}">库区库存</a>
+                    <a href="{{ url_for('admin.transfers_list') }}">挪库</a>
+                    <a href="{{ url_for('admin.inventory_adjust') }}">调整账面</a>
+                    <a href="{{ url_for('raw_material.in_out_docs_list') }}">原材料出入库单</a>
+                    {% endif %}
+                    <a href="{{ url_for('raw_material.stocktakes_list') }}">原材料盘点</a>
+                </div>
+                {% if current_user.is_admin() %}
+                <div>
+                    <a href="{{ url_for('admin.users_list') }}">用户管理</a>
+                    <a href="{{ url_for('admin.create_user') }}">开设账户</a>
+                    <a href="{{ url_for('admin.import_initial_stocktake') }}">导入 Excel</a>
+                </div>
+                {% endif %}
+            </nav>
+        </div>
     </div>
-    <p style="margin-top: 1rem;">
-        <a href="{{ url_for('raw_material.items_list') }}" class="btn" style="background-color: #e67e22;">查看全部原材料</a>
-    </p>
-</div>
-{% endif %}
 
-<div class="card">
-    <h2>最近成品出入库</h2>
-    {% if recent_movements %}
-    <div class="table-wrap">
-    <table>
-        <thead>
-            <tr>
-                <th>时间</th>
-                <th>产品</th>
-                <th>类型</th>
-                <th>箱</th>
-                <th>包</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for m in recent_movements %}
-            <tr>
-                <td>{{ m.created_at|melbourne_time }}</td>
-                <td>{{ m.item.item_code }}</td>
-                <td>{% if m.movement_type == 'in' %}入库{% elif m.movement_type == 'out' %}出库{% else %}调整{% endif %}</td>
-                <td>{{ m.qty_case }}</td>
-                <td>{{ m.qty_inner }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    <div class="ledger-grid">
+        {{ ledger('最近成品出入库', 'finished-ledger', recent_movements) }}
+        {{ ledger('最近原材料出入库', 'raw-ledger', recent_raw_movements, true) }}
     </div>
-    <a href="{{ url_for('admin.movements') }}" class="btn" style="margin-top: 0.5rem;">查看全部流水</a>
-    {% else %}
-    <p style="color: #666;">暂无流水记录。</p>
-    <a href="{{ url_for('admin.movements') }}" class="btn">去登记出入库</a>
-    {% endif %}
-</div>
-
-{% if recent_raw_movements %}
-<div class="card">
-    <h2>最近原材料出入库</h2>
-    <div class="table-wrap">
-    <table>
-        <thead>
-            <tr>
-                <th>时间</th>
-                <th>原材料</th>
-                <th>类型</th>
-                <th>数量</th>
-                <th>单位</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for m in recent_raw_movements %}
-            <tr>
-                <td>{{ m.created_at|melbourne_time }}</td>
-                <td>{{ m.item.item_code }}</td>
-                <td>{% if m.movement_type == 'in' %}入库{% elif m.movement_type == 'out' %}出库{% else %}调整{% endif %}</td>
-                <td>{{ m.quantity }}</td>
-                <td>{{ m.item.unit if m.item else '-' }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    </div>
-    <a href="{{ url_for('raw_material.movements') }}" class="btn" style="margin-top: 0.5rem; background-color: #e67e22;">查看原材料全部流水</a>
-</div>
-{% endif %}
-
-<div class="card">
-    <h2>最近盘点计划</h2>
-    {% if recent_stocktakes %}
-    <div class="table-wrap">
-    <table>
-        <thead>
-            <tr>
-                <th>计划名称</th>
-                <th>状态</th>
-                <th>创建时间</th>
-                <th>操作</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for p in recent_stocktakes %}
-            <tr>
-                <td>{{ p.name }}</td>
-                <td>
-                    {% if p.status == 'draft' %}草稿{% elif p.status == 'counting' %}盘点中{% elif p.status == 'reviewing' %}审核中{% elif p.status == 'applied' %}已套用{% else %}已完成{% endif %}
-                </td>
-                <td>{{ p.created_at|melbourne_time }}</td>
-                <td><a href="{{ url_for('admin.stocktake_detail', plan_id=p.id) }}" class="btn" style="padding: 0.25rem 0.75rem;">查看</a></td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    </div>
-    <a href="{{ url_for('admin.stocktakes_list') }}" class="btn" style="margin-top: 0.5rem;">查看全部盘点</a>
-    {% else %}
-    <p style="color: #666;">暂无盘点计划。</p>
-    <a href="{{ url_for('admin.stocktakes_list') }}" class="btn">查看盘点列表</a>
-    <a href="{{ url_for('admin.new_stocktake') }}" class="btn" style="margin-left: 0.5rem;">新建盘点计划</a>
-    {% endif %}
-</div>
+</main>
 {% endblock %}
