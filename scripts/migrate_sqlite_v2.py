@@ -45,3 +45,12 @@ try:
     print("✓ 数据库结构已升级（items 表已添加 v2 列）")
 finally:
     conn.close()
+
+# 出入库单草稿列：与 app.py 启动时的 run_upgrade 保持一致，Docker 启动即可幂等补列
+try:
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from utils.db_migrate import upgrade_sqlite_v7
+    upgrade_sqlite_v7(db_path)
+    print("✓ 数据库结构已升级（出入库单草稿状态列）")
+except Exception as e:
+    print(f"⚠ 出入库单草稿结构升级跳过或失败: {e}")

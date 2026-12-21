@@ -148,6 +148,9 @@ class StockMovement(db.Model):
 class InOutDoc(db.Model):
     """出入库单（一张单单一方向、单一库区）"""
     __tablename__ = 'in_out_docs'
+
+    STATUS_DRAFT = 'draft'
+    STATUS_POSTED = 'posted'
     
     id = db.Column(db.Integer, primary_key=True)
     doc_no = db.Column(db.String(80), unique=True, nullable=False, index=True)  # 入库单号 20260212-001 或 出库单号(INVOICE)
@@ -155,15 +158,26 @@ class InOutDoc(db.Model):
     location_id = db.Column(db.Integer, db.ForeignKey('locations.id'), nullable=False)
     doc_date = db.Column(db.Date, nullable=False)
     invoice_number = db.Column(db.String(120))  # 入库可选填，出库即单号
+    status = db.Column(db.String(20), nullable=False, default=STATUS_POSTED, index=True)  # draft | posted
     created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     created_by_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    posted_at = db.Column(db.DateTime)
+    posted_by_id = db.Column(db.Integer, db.ForeignKey('users.id'))
     
     location = db.relationship('Location', backref='in_out_docs')
-    created_by = db.relationship('User', backref='in_out_docs')
+    created_by = db.relationship('User', foreign_keys=[created_by_id], backref='in_out_docs')
+    posted_by = db.relationship('User', foreign_keys=[posted_by_id], backref='posted_in_out_docs')
     lines = db.relationship('InOutLine', backref='doc', lazy=True, cascade='all, delete-orphan', order_by='InOutLine.id')
+
+    def is_draft(self):
+        return (self.status or self.STATUS_POSTED) == self.STATUS_DRAFT
+
+    def is_posted(self):
+        return not self.is_draft()
     
     def __repr__(self):
-        return f'<InOutDoc {self.doc_no} {self.doc_type}>'
+        return f'<InOutDoc {self.doc_no} {self.doc_type} {self.status}>'
 
 
 class InOutLine(db.Model):
@@ -375,6 +389,9 @@ class RawInOutDoc(db.Model):
     """原材料出入库单"""
     __tablename__ = 'raw_in_out_docs'
 
+    STATUS_DRAFT = 'draft'
+    STATUS_POSTED = 'posted'
+
     id = db.Column(db.Integer, primary_key=True)
     doc_no = db.Column(db.String(120), unique=True, nullable=False, index=True)
     # 入库：doc_no = 使用者输入的 Invoice Number
@@ -382,15 +399,26 @@ class RawInOutDoc(db.Model):
     doc_type = db.Column(db.String(10), nullable=False)  # 'in' | 'out'
     doc_date = db.Column(db.Date, nullable=False)
     notes = db.Column(db.Text)
+    status = db.Column(db.String(20), nullable=False, default=STATUS_POSTED, index=True)  # draft | posted
     created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     created_by_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    posted_at = db.Column(db.DateTime)
+    posted_by_id = db.Column(db.Integer, db.ForeignKey('users.id'))
 
-    created_by = db.relationship('User', backref='raw_in_out_docs')
+    created_by = db.relationship('User', foreign_keys=[created_by_id], backref='raw_in_out_docs')
+    posted_by = db.relationship('User', foreign_keys=[posted_by_id], backref='posted_raw_in_out_docs')
     lines = db.relationship('RawInOutLine', backref='doc', lazy=True,
                             cascade='all, delete-orphan', order_by='RawInOutLine.id')
 
+    def is_draft(self):
+        return (self.status or self.STATUS_POSTED) == self.STATUS_DRAFT
+
+    def is_posted(self):
+        return not self.is_draft()
+
     def __repr__(self):
-        return f'<RawInOutDoc {self.doc_no} {self.doc_type}>'
+        return f'<RawInOutDoc {self.doc_no} {self.doc_type} {self.status}>'
 
 
 class RawInOutLine(db.Model):

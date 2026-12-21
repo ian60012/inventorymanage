@@ -298,6 +298,58 @@ def upgrade_sqlite_v6(db_path):
         conn.close()
 
 
+# v7: 出入库单草稿状态（成品 + 原材料）
+_DOC_STATUS_COLUMNS = [
+    ('status', "VARCHAR(20) DEFAULT 'posted'"),
+    ('updated_at', 'DATETIME'),
+    ('posted_at', 'DATETIME'),
+    ('posted_by_id', 'INTEGER'),
+]
+
+
+def _table_columns(conn, table_name):
+    cur = conn.execute(f"PRAGMA table_info({table_name})")
+    return [row[1] for row in cur]
+
+
+def _ensure_doc_status_columns(conn, table_name):
+    """为已有出入库单表补上草稿相关列，并把历史单据标为已过账。"""
+    if conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+        (table_name,),
+    ).fetchone() is None:
+        return
+    existing = _table_columns(conn, table_name)
+    for col_name, col_def in _DOC_STATUS_COLUMNS:
+        if col_name not in existing:
+            conn.execute(f"ALTER TABLE {table_name} ADD COLUMN {col_name} {col_def}")
+    conn.execute(
+        f"UPDATE {table_name} SET status = 'posted' "
+        f"WHERE status IS NULL OR TRIM(status) = ''"
+    )
+    conn.execute(
+        f"UPDATE {table_name} SET posted_at = created_at "
+        f"WHERE (posted_at IS NULL) AND (status = 'posted' OR status IS NULL)"
+    )
+    conn.execute(
+        f"UPDATE {table_name} SET updated_at = created_at WHERE updated_at IS NULL"
+    )
+    conn.execute(
+        f"CREATE INDEX IF NOT EXISTS ix_{table_name}_status ON {table_name} (status)"
+    )
+
+
+def upgrade_sqlite_v7(db_path):
+    """出入库单草稿工作流：新增 status / posted_at 等列，历史单据一律视为已过账。"""
+    conn = sqlite3.connect(db_path)
+    try:
+        _ensure_doc_status_columns(conn, 'in_out_docs')
+        _ensure_doc_status_columns(conn, 'raw_in_out_docs')
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def run_upgrade(engine):
     """根据数据库类型执行升级（目前仅处理 SQLite）"""
     url = str(engine.url)
@@ -311,3 +363,4 @@ def run_upgrade(engine):
     upgrade_sqlite_v4(db_path)
     upgrade_sqlite_v5(db_path)
     upgrade_sqlite_v6(db_path)
+    upgrade_sqlite_v7(db_path)

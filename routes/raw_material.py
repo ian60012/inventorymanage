@@ -17,9 +17,12 @@ from utils.raw_material_importer import import_raw_items_from_excel
 from utils.raw_template_generator import generate_raw_import_template, RAW_TEMPLATE_DOWNLOAD_FILENAME
 from utils.raw_material_helpers import (
     get_or_create_raw_inventory,
-    apply_raw_movement,
     next_raw_outbound_doc_no,
-    RawInsufficientStockError,
+)
+from utils.in_out_doc_service import (
+    InOutDocError,
+    create_raw_doc, update_raw_draft, delete_raw_draft, post_raw_doc,
+    parse_raw_lines_from_form, query_raw_docs,
 )
 
 bp = Blueprint('raw_material', __name__)
@@ -162,27 +165,21 @@ def deactivate_item(item_id):
 @manager_required
 def in_out_docs_list():
     """原材料出入库单列表"""
-    q = RawInOutDoc.query
     doc_type = request.args.get('doc_type')
-    if doc_type in ('in', 'out'):
-        q = q.filter(RawInOutDoc.doc_type == doc_type)
     doc_no = request.args.get('doc_no', '').strip()
-    if doc_no:
-        q = q.filter(RawInOutDoc.doc_no.ilike(f'%{doc_no}%'))
     date_from = request.args.get('date_from')
-    if date_from:
-        try:
-            q = q.filter(RawInOutDoc.doc_date >= datetime.strptime(date_from, '%Y-%m-%d').date())
-        except ValueError:
-            pass
     date_to = request.args.get('date_to')
-    if date_to:
-        try:
-            q = q.filter(RawInOutDoc.doc_date <= datetime.strptime(date_to, '%Y-%m-%d').date())
-        except ValueError:
-            pass
-
-    q = q.order_by(RawInOutDoc.created_at.desc())
+    status = request.args.get('status', '').strip()
+    try:
+        q = query_raw_docs(
+            status=status or None,
+            doc_type=doc_type,
+            doc_no=doc_no or None,
+            date_from=date_from or None,
+            date_to=date_to or None,
+        )
+    except InOutDocError:
+        q = RawInOutDoc.query.order_by(RawInOutDoc.created_at.desc())
     page = request.args.get('page', 1, type=int)
     docs_page = q.paginate(page=page, per_page=20, error_out=False)
     return render_template(
@@ -192,6 +189,7 @@ def in_out_docs_list():
         doc_no=doc_no,
         date_from=date_from,
         date_to=date_to,
+        status=status,
     )
 
 
@@ -201,54 +199,31 @@ def in_out_doc_new_in():
     """新建原材料入库单：单号 = 使用者输入 Invoice Number"""
     items = RawItem.query.filter_by(is_active=True).order_by(RawItem.item_code).all()
     if request.method == 'POST':
-        doc_no = (request.form.get('doc_no') or '').strip()
-        doc_date_str = request.form.get('doc_date')
-        notes = (request.form.get('notes') or '').strip() or None
-        if not doc_no or not doc_date_str:
-            flash('请填写 Invoice Number 和日期', 'error')
-            return redirect(url_for('raw_material.in_out_doc_new_in'))
-        if RawInOutDoc.query.filter_by(doc_no=doc_no).first():
-            flash(f'单号「{doc_no}」已存在', 'error')
-            return redirect(url_for('raw_material.in_out_doc_new_in'))
+        as_draft = request.form.get('submit_action') == 'draft'
         try:
-            doc_date = datetime.strptime(doc_date_str, '%Y-%m-%d').date()
-        except ValueError:
-            flash('日期格式错误', 'error')
+            lines = parse_raw_lines_from_form(request.form)
+            doc = create_raw_doc(
+                doc_type='in',
+                doc_date=request.form.get('doc_date'),
+                doc_no=request.form.get('doc_no'),
+                notes=request.form.get('notes'),
+                lines=lines,
+                user_id=current_user.id,
+                as_draft=as_draft,
+            )
+        except InOutDocError as e:
+            flash(e.message, 'error')
             return redirect(url_for('raw_material.in_out_doc_new_in'))
-
-        doc = RawInOutDoc(
-            doc_no=doc_no, doc_type='in', doc_date=doc_date,
-            notes=notes, created_by_id=current_user.id,
-        )
-        db.session.add(doc)
-        db.session.flush()
-
-        line_count = 0
-        for key in request.form:
-            if key.startswith('item_id_') and request.form.get(key, type=int):
-                idx = key.replace('item_id_', '')
-                item_id = request.form.get(f'item_id_{idx}', type=int)
-                quantity = request.form.get(f'quantity_{idx}', type=float) or 0
-                line_notes = (request.form.get(f'notes_{idx}') or '').strip() or None
-                if item_id and quantity != 0:
-                    line = RawInOutLine(doc_id=doc.id, item_id=item_id,
-                                        quantity=quantity, notes=line_notes)
-                    db.session.add(line)
-                    apply_raw_movement(item_id, 'in', quantity,
-                                       user_id=current_user.id, notes=line_notes,
-                                       in_out_doc_id=doc.id)
-                    line_count += 1
-        if line_count == 0:
-            db.session.rollback()
-            flash('请至少添加一行有效明细（产品+数量）', 'error')
-            return redirect(url_for('raw_material.in_out_doc_new_in'))
-        db.session.commit()
-        flash(f'入库单 {doc_no} 已保存，共 {line_count} 行', 'success')
+        if as_draft:
+            flash(f'入库单 {doc.doc_no} 已保存为草稿，共 {len(doc.lines)} 行（尚未入账）', 'success')
+        else:
+            flash(f'入库单 {doc.doc_no} 已提交入账，共 {len(doc.lines)} 行', 'success')
         return redirect(url_for('raw_material.in_out_doc_detail', doc_id=doc.id))
 
     today = date.today().isoformat()
     return render_template('raw_material/in_out_doc_form.html',
-                           doc_type='in', items=items, today=today)
+                           doc_type='in', doc=None, items=items, today=today,
+                           form_action=url_for('raw_material.in_out_doc_new_in'))
 
 
 @bp.route('/in-out-docs/out/new', methods=['GET', 'POST'])
@@ -257,62 +232,32 @@ def in_out_doc_new_out():
     """新建原材料出库单：单号 = 自动生成 RM-YYYYMMDD-001"""
     items = RawItem.query.filter_by(is_active=True).order_by(RawItem.item_code).all()
     if request.method == 'POST':
-        doc_date_str = request.form.get('doc_date')
-        notes = (request.form.get('notes') or '').strip() or None
-        if not doc_date_str:
-            flash('请填写日期', 'error')
-            return redirect(url_for('raw_material.in_out_doc_new_out'))
+        as_draft = request.form.get('submit_action') == 'draft'
         try:
-            doc_date = datetime.strptime(doc_date_str, '%Y-%m-%d').date()
-        except ValueError:
-            flash('日期格式错误', 'error')
+            lines = parse_raw_lines_from_form(request.form)
+            doc = create_raw_doc(
+                doc_type='out',
+                doc_date=request.form.get('doc_date'),
+                notes=request.form.get('notes'),
+                lines=lines,
+                user_id=current_user.id,
+                as_draft=as_draft,
+            )
+        except InOutDocError as e:
+            flash(e.message, 'error')
             return redirect(url_for('raw_material.in_out_doc_new_out'))
-
-        doc_no = next_raw_outbound_doc_no(doc_date)
-        if RawInOutDoc.query.filter_by(doc_no=doc_no).first():
-            flash('当日出库单号冲突，请重试', 'error')
-            return redirect(url_for('raw_material.in_out_doc_new_out'))
-
-        doc = RawInOutDoc(
-            doc_no=doc_no, doc_type='out', doc_date=doc_date,
-            notes=notes, created_by_id=current_user.id,
-        )
-        db.session.add(doc)
-        db.session.flush()
-
-        line_count = 0
-        for key in request.form:
-            if key.startswith('item_id_') and request.form.get(key, type=int):
-                idx = key.replace('item_id_', '')
-                item_id = request.form.get(f'item_id_{idx}', type=int)
-                quantity = request.form.get(f'quantity_{idx}', type=float) or 0
-                line_notes = (request.form.get(f'notes_{idx}') or '').strip() or None
-                if item_id and quantity != 0:
-                    line = RawInOutLine(doc_id=doc.id, item_id=item_id,
-                                        quantity=quantity, notes=line_notes)
-                    db.session.add(line)
-                    try:
-                        apply_raw_movement(item_id, 'out', quantity,
-                                           user_id=current_user.id, notes=line_notes,
-                                           in_out_doc_id=doc.id)
-                    except RawInsufficientStockError as e:
-                        db.session.rollback()
-                        flash(str(e), 'error')
-                        return redirect(url_for('raw_material.in_out_doc_new_out'))
-                    line_count += 1
-        if line_count == 0:
-            db.session.rollback()
-            flash('请至少添加一行有效明细', 'error')
-            return redirect(url_for('raw_material.in_out_doc_new_out'))
-        db.session.commit()
-        flash(f'出库单 {doc_no} 已保存，共 {line_count} 行', 'success')
+        if as_draft:
+            flash(f'出库单 {doc.doc_no} 已保存为草稿，共 {len(doc.lines)} 行（尚未扣账）', 'success')
+        else:
+            flash(f'出库单 {doc.doc_no} 已提交入账，共 {len(doc.lines)} 行', 'success')
         return redirect(url_for('raw_material.in_out_doc_detail', doc_id=doc.id))
 
     today = date.today().isoformat()
     doc_no_preview = next_raw_outbound_doc_no(date.today())
     return render_template('raw_material/in_out_doc_form.html',
-                           doc_type='out', items=items, today=today,
-                           doc_no_preview=doc_no_preview)
+                           doc_type='out', doc=None, items=items, today=today,
+                           doc_no_preview=doc_no_preview,
+                           form_action=url_for('raw_material.in_out_doc_new_out'))
 
 
 @bp.route('/in-out-docs/<int:doc_id>')
@@ -321,6 +266,68 @@ def in_out_doc_detail(doc_id):
     """原材料出入库单详情"""
     doc = RawInOutDoc.query.get_or_404(doc_id)
     return render_template('raw_material/in_out_doc_detail.html', doc=doc)
+
+
+@bp.route('/in-out-docs/<int:doc_id>/edit', methods=['GET', 'POST'])
+@manager_required
+def in_out_doc_edit(doc_id):
+    """编辑原材料草稿出入库单"""
+    doc = RawInOutDoc.query.get_or_404(doc_id)
+    if not doc.is_draft():
+        flash('已过账单据不可编辑', 'error')
+        return redirect(url_for('raw_material.in_out_doc_detail', doc_id=doc.id))
+    items = RawItem.query.filter_by(is_active=True).order_by(RawItem.item_code).all()
+    if request.method == 'POST':
+        try:
+            lines = parse_raw_lines_from_form(request.form)
+            update_raw_draft(
+                doc.id,
+                doc_date=request.form.get('doc_date'),
+                doc_no=request.form.get('doc_no'),
+                notes=request.form.get('notes'),
+                lines=lines,
+                user_id=current_user.id,
+            )
+        except InOutDocError as e:
+            flash(e.message, 'error')
+            return redirect(url_for('raw_material.in_out_doc_edit', doc_id=doc.id))
+        flash(f'草稿 {doc.doc_no} 已更新', 'success')
+        return redirect(url_for('raw_material.in_out_doc_detail', doc_id=doc.id))
+    return render_template(
+        'raw_material/in_out_doc_form.html',
+        doc_type=doc.doc_type,
+        doc=doc,
+        items=items,
+        today=doc.doc_date.isoformat() if doc.doc_date else date.today().isoformat(),
+        doc_no_preview=doc.doc_no,
+        form_action=url_for('raw_material.in_out_doc_edit', doc_id=doc.id),
+    )
+
+
+@bp.route('/in-out-docs/<int:doc_id>/post', methods=['POST'])
+@manager_required
+def in_out_doc_post(doc_id):
+    """将原材料草稿过账"""
+    try:
+        doc = post_raw_doc(doc_id, current_user.id)
+    except InOutDocError as e:
+        flash(e.message, 'error')
+        return redirect(url_for('raw_material.in_out_doc_detail', doc_id=doc_id))
+    flash(f'单据 {doc.doc_no} 已确认过账', 'success')
+    return redirect(url_for('raw_material.in_out_doc_detail', doc_id=doc.id))
+
+
+@bp.route('/in-out-docs/<int:doc_id>/delete', methods=['POST'])
+@manager_required
+def in_out_doc_delete(doc_id):
+    """删除原材料草稿"""
+    try:
+        delete_raw_draft(doc_id)
+    except InOutDocError as e:
+        flash(e.message, 'error')
+        return redirect(url_for('raw_material.in_out_doc_detail', doc_id=doc_id))
+    flash('草稿已删除', 'success')
+    return redirect(url_for('raw_material.in_out_docs_list'))
 
 
 # ========== 手动调帐 ==========
