@@ -43,10 +43,11 @@
             <tbody id="lines-tbody">
                 <tr class="line-row">
                     <td data-label="产品">
-                        <select name="item_id_0" class="line-item">
+                        <select name="item_id_0" class="line-item" data-product-picker
+                            data-product-tag-choices='{{ sku_tags | default([]) | map(attribute="name") | list | tojson }}' aria-label="产品">
                             <option value="">请选择</option>
                             {% for it in items %}
-                            <option value="{{ it.id }}">{{ it.item_code }} - {{ it.name }}</option>
+                            <option value="{{ it.id }}" data-product-tags='{{ it.sku_tags | map(attribute="name") | list | tojson }}'>{{ it.item_code }} - {{ it.name }}</option>
                             {% endfor %}
                         </select>
                     </td>
@@ -67,16 +68,17 @@
 </div>
 
 <script>
-document.addEventListener('DOMContentLoaded', function() {
+(function() {
     var tbody = document.getElementById('lines-tbody');
     if (!tbody) return;
     var lineIndex = 1;
     var firstRow = tbody.querySelector('.line-row');
     if (!firstRow) return;
+    var rowTemplate = firstRow.cloneNode(true);
     var addBtn = document.getElementById('add-line');
     if (addBtn) {
         addBtn.addEventListener('click', function() {
-            var tr = firstRow.cloneNode(true);
+            var tr = rowTemplate.cloneNode(true);
             var select = tr.querySelector('select.line-item');
             var inputs = tr.querySelectorAll('input');
             if (select) {
@@ -107,6 +109,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
     bindRemove();
-});
+})();
 </script>
 {% endblock %}

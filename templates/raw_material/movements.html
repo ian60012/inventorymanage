@@ -8,8 +8,8 @@
 
     <form method="GET" action="{{ url_for('raw_material.movements') }}" style="margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end;">
         <div class="form-group" style="margin-bottom: 0;">
-            <label>原材料</label>
-            <select name="item_id" style="width: auto; min-width: 200px;">
+            <label for="movement-item">原材料</label>
+            <select id="movement-item" name="item_id" data-product-picker style="width: auto; min-width: 200px;">
                 <option value="">全部</option>
                 {% for it in items %}
                 <option value="{{ it.id }}" {% if item_id == it.id %}selected{% endif %}>{{ it.item_code }} - {{ it.name }}</option>
@@ -17,8 +17,8 @@
             </select>
         </div>
         <div class="form-group" style="margin-bottom: 0;">
-            <label>类型</label>
-            <select name="movement_type" style="width: auto;">
+            <label for="movement-type">类型</label>
+            <select id="movement-type" name="movement_type" style="width: auto;">
                 <option value="">全部</option>
                 <option value="in" {% if movement_type == 'in' %}selected{% endif %}>入库</option>
                 <option value="out" {% if movement_type == 'out' %}selected{% endif %}>出库</option>

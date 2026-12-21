@@ -50,7 +50,7 @@
                 <tbody id="lines-tbody">
                     <tr class="line-row">
                         <td data-label="原材料">
-                            <select name="item_id_0" class="line-item">
+                            <select name="item_id_0" class="line-item" data-product-picker aria-label="第 1 行原材料">
                                 <option value="">请选择</option>
                                 {% for it in items %}
                                 <option value="{{ it.id }}">{{ it.item_code }} - {{ it.name }} ({{ it.unit }})</option>
@@ -74,22 +74,24 @@
 </div>
 
 <script>
-document.addEventListener('DOMContentLoaded', function() {
+(function() {
     var tbody = document.getElementById('lines-tbody');
     if (!tbody) return;
     var lineIndex = 1;
     var firstRow = tbody.querySelector('.line-row');
     if (!firstRow) return;
+    var rowTemplate = firstRow.cloneNode(true);
 
     var addBtn = document.getElementById('add-line');
     if (addBtn) {
         addBtn.addEventListener('click', function() {
-            var tr = firstRow.cloneNode(true);
+            var tr = rowTemplate.cloneNode(true);
             var select = tr.querySelector('select.line-item');
             var inputs = tr.querySelectorAll('input');
             if (select) {
                 select.name = 'item_id_' + lineIndex;
                 select.value = '';
+                select.setAttribute('aria-label', '第 ' + (lineIndex + 1) + ' 行原材料');
             }
             if (inputs.length >= 2) {
                 inputs[0].name = 'quantity_' + lineIndex;
@@ -114,6 +116,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
     bindRemove();
-});
+})();
 </script>
 {% endblock %}

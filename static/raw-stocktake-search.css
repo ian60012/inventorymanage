@@ -1,0 +1,113 @@
+[data-raw-search] [hidden] {
+    display: none;
+}
+
+.raw-material-picker {
+    min-width: 0;
+    border: 0;
+}
+
+.raw-material-picker legend {
+    font-weight: 600;
+}
+
+.raw-search-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.5rem 1rem;
+    margin-block: 0.75rem;
+}
+
+.raw-search-tools label {
+    display: grid;
+    flex: 0 1 min(22rem, 100%);
+    gap: 0.25rem;
+    font-weight: 600;
+}
+
+.raw-search-tools p,
+.raw-picker-item small,
+.raw-picker-group summary small {
+    color: var(--color-muted);
+    font-size: 0.85rem;
+    font-weight: 400;
+}
+
+.raw-picker-list {
+    max-height: min(42vh, 26rem);
+    overflow-y: auto;
+    padding: 0.5rem;
+    border-radius: var(--radius-control);
+    background: var(--color-mist);
+}
+
+.raw-picker-group {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.5rem;
+    padding: 0.35rem;
+    border-radius: var(--radius-control);
+    background: var(--color-cloud);
+}
+
+.raw-picker-group + .raw-picker-group {
+    margin-top: 0.5rem;
+}
+
+.raw-picker-group summary,
+.raw-picker-group-control,
+.raw-picker-item {
+    min-height: 44px;
+    padding: 0.65rem;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.raw-picker-group summary {
+    font-weight: 600;
+}
+
+.raw-picker-group-control,
+.raw-picker-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+}
+
+.raw-picker-group-control {
+    white-space: nowrap;
+}
+
+.raw-picker-item small {
+    display: block;
+}
+
+.raw-picker-group-control input,
+.raw-picker-item input {
+    flex: none;
+    width: 1.2rem;
+    height: 1.2rem;
+}
+
+[data-raw-search-empty],
+[data-raw-selection-error] {
+    margin-top: 0.65rem;
+    color: var(--color-muted);
+}
+
+[data-raw-selection-error] {
+    color: var(--color-rose-ink);
+}
+
+@media (max-width: 540px) {
+    .raw-picker-group {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .raw-picker-group-control {
+        grid-row: 1;
+    }
+}

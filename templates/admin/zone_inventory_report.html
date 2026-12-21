@@ -5,10 +5,30 @@
 {% block content %}
 <div class="card">
     <h1>库区库存报表</h1>
-    <p style="margin-top: 1rem; color: #666;">按库区汇总各产品账面库存（箱+包）。</p>
-    <div style="margin-top: 1rem;">
-        <a href="{{ url_for('admin.export_zone_inventory') }}" class="btn btn-success">导出Excel</a>
-    </div>
+    <p style="margin-top: 1rem; color: var(--color-muted);">按库区汇总各产品账面库存（箱+包）。</p>
+    <form method="GET" action="{{ url_for('admin.zone_inventory_report') }}" class="filter-form"
+          style="margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end;">
+        <div class="form-group" style="margin-bottom: 0;">
+            <label for="product-search">产品快搜</label>
+            <input type="search" id="product-search" name="search" value="{{ search }}" placeholder="按编码或名称">
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+            <label for="sku-tag-filter">SKU 标签</label>
+            <select id="sku-tag-filter" name="sku_tag_id" style="width: auto;">
+                <option value="">全部标签</option>
+                {% if sku_tag_id is not none and sku_tag_id not in (sku_tags | map(attribute='id') | list) %}
+                <option value="{{ sku_tag_id }}" selected disabled>标签不存在</option>
+                {% endif %}
+                {% for tag in sku_tags %}
+                <option value="{{ tag.id }}"{% if sku_tag_id == tag.id %} selected{% endif %}>{{ tag.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="btn-row">
+            <button type="submit" class="btn">查询</button>
+            <a href="{{ url_for('admin.export_zone_inventory', sku_tag_id=sku_tag_id, search=search) }}" class="btn btn-secondary">导出 Excel</a>
+        </div>
+    </form>
 </div>
 
 {% for loc, rows in result %}
@@ -38,12 +58,16 @@
             </tr>
             {% else %}
             <tr>
-                <td colspan="6" style="text-align: center; padding: 1rem;">该库区暂无产品数据</td>
+                <td colspan="6" style="text-align: center; padding: 1rem;">
+                    {% if sku_tag_id is not none or search %}没有符合筛选条件的产品。{% else %}该库区暂无产品数据。{% endif %}
+                </td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
     </div>
 </div>
+{% else %}
+<div class="card">暂无启用的库区。</div>
 {% endfor %}
 {% endblock %}

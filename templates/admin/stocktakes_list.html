@@ -2,13 +2,19 @@
 
 {% block title %}盘点计划列表 - 库存管理系统{% endblock %}
 
+{% block body_class %}stocktake-entry{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='stocktake.css') }}">
+{% endblock %}
+
 {% block content %}
+{% set stocktake_labels = {'draft': '草稿', 'counting': '盘点中', 'reviewing': '审核中', 'completed': '已完成', 'applied': '已套用'} %}
 <div class="card">
-    <div class="flex-header" style="display: flex; justify-content: space-between; align-items: center;">
+    <div class="stocktake-plan-header">
         <h1>盘点计划列表</h1>
         {% if current_user.is_manager() %}
         <div class="btn-row">
-        <a href="{{ url_for('admin.new_stocktake') }}" class="btn btn-success">创建新盘点计划</a>
+            <a href="{{ url_for('admin.new_stocktake') }}" class="btn">创建新盘点计划</a>
         </div>
         {% endif %}
     </div>
@@ -30,31 +36,23 @@
             {% for plan in plans.items %}
             <tr>
                 <td>{{ plan.id }}</td>
-                <td>{{ plan.name }}</td>
+                <td><a class="stocktake-plan-link" href="{{ url_for('admin.stocktake_detail', plan_id=plan.id) }}">{{ plan.name }}</a></td>
                 <td>
-                    {% if plan.status == 'draft' %}
-                        <span style="color: #95a5a6;">草稿</span>
-                    {% elif plan.status == 'counting' %}
-                        <span style="color: #3498db;">盘点中</span>
-                    {% elif plan.status == 'reviewing' %}
-                        <span style="color: #f39c12;">审核中</span>
-                    {% elif plan.status == 'completed' %}
-                        <span style="color: #27ae60;">已完成</span>
-                    {% elif plan.status == 'applied' %}
-                        <span style="color: #8e44ad;">已套用</span>
-                    {% endif %}
+                    <span class="status-chip stocktake-status stocktake-status-{{ plan.status }}">{{ stocktake_labels.get(plan.status, plan.status) }}</span>
                 </td>
                 <td>{{ plan.base_date.strftime('%Y-%m-%d') if plan.base_date else '-' }}</td>
                 <td>{{ plan.lines|length }}</td>
                 <td>{{ plan.created_at | melbourne_time }}</td>
                 <td>
-                    <a href="{{ url_for('admin.stocktake_detail', plan_id=plan.id) }}" class="btn" style="padding: 0.25rem 0.75rem; font-size: 0.875rem;">查看/编辑</a>
-                    <a href="{{ url_for('admin.export_stocktake', plan_id=plan.id) }}" class="btn btn-success" style="padding: 0.25rem 0.75rem; font-size: 0.875rem; margin-left: 0.5rem;">导出</a>
-                    {% if current_user.is_admin() %}
-                    <form method="POST" action="{{ url_for('admin.delete_stocktake', plan_id=plan.id) }}" style="display: inline; margin-left: 0.5rem;">
-                        <button type="submit" class="btn btn-danger" style="padding: 0.25rem 0.75rem; font-size: 0.875rem;" onclick="return confirm('确定要删除盘点计划 \"{{ plan.name }}\" 吗？此操作不可恢复！')">删除</button>
-                    </form>
-                    {% endif %}
+                    <div class="stocktake-list-actions">
+                        <a href="{{ url_for('admin.stocktake_detail', plan_id=plan.id) }}" class="btn btn-secondary">查看/编辑</a>
+                        <a href="{{ url_for('admin.export_stocktake', plan_id=plan.id) }}" class="btn btn-secondary">导出</a>
+                        {% if current_user.is_admin() %}
+                        <form method="POST" action="{{ url_for('admin.delete_stocktake', plan_id=plan.id) }}">
+                            <button type="submit" class="btn btn-danger" onclick="return confirm('确定要删除盘点计划 \"{{ plan.name }}\" 吗？此操作不可恢复！')">删除</button>
+                        </form>
+                        {% endif %}
+                    </div>
                 </td>
             </tr>
             {% else %}

@@ -5,16 +5,16 @@
 {% block content %}
 <div class="card">
     <h1>批量匯入原材料（Excel）</h1>
-    <p style="margin-top: 1rem; color: #666;">
+    <p style="margin-top: 1rem; color: var(--color-muted);">
         上传 .xlsx 格式的 Excel 文件，系统将自动解析并批量新增或更新原材料品项。
     </p>
 
-    <div style="margin-top: 1.5rem; padding: 1rem; background-color: #f8f9fa; border-radius: 4px; border-left: 4px solid #e67e22;">
+    <div style="margin-top: 1.5rem; padding: 1rem; background-color: var(--color-amber-soft); border-radius: var(--radius-control);">
         <strong>下载范本：</strong>
-        <a href="{{ url_for('raw_material.download_raw_template') }}" class="btn" style="margin-left: 1rem; padding: 0.5rem 1rem; background-color: #e67e22;">
+        <a href="{{ url_for('raw_material.download_raw_template') }}" class="btn btn-secondary" style="margin-left: 1rem;">
             下载原材料匯入范本
         </a>
-        <p style="margin-top: 0.5rem; color: #666; font-size: 0.9rem;">
+        <p style="margin-top: 0.5rem; color: var(--color-muted); font-size: 0.9rem;">
             范本包含必填栏位（Item Code, Name）和选填栏位（Spec, Unit, Safety Stock,
             Max Daily Usage, Avg Daily Usage, Max Lead Time Days, Avg Lead Time Days）。
             填入数据后上传即可批量新增原材料。已存在的物料编码会更新数据。
@@ -28,8 +28,8 @@
             <input type="file" id="file" name="file" accept=".xlsx" required>
         </div>
 
-        <button type="submit" class="btn btn-success">开始匯入</button>
-        <a href="{{ url_for('raw_material.items_list') }}" class="btn" style="margin-left: 1rem;">返回原材料列表</a>
+        <button type="submit" class="btn">开始匯入</button>
+        <a href="{{ url_for('raw_material.items_list') }}" class="btn btn-secondary" style="margin-left: 1rem;">返回原材料列表</a>
     </form>
 </div>
 

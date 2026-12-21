@@ -1,6 +1,15 @@
 {% extends "base.html" %}
+{% from 'admin/_sku_stocktake.html' import product_picker %}
 
 {% block title %}创建盘点计划 - 库存管理系统{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='sku-stocktake.css') }}">
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='sku-stocktake.js') }}" defer></script>
+{% endblock %}
 
 {% block content %}
 <div class="card">
@@ -22,15 +31,21 @@
             <textarea id="scope_text" name="scope_text" rows="3" placeholder="描述本次盘点的范围"></textarea>
         </div>
         
-        <div class="form-group">
-            <label for="location_id">盘点库区 *</label>
-            <select id="location_id" name="location_id" required>
-                <option value="">请选择库区</option>
+        <fieldset class="form-group stocktake-location-choice">
+            <legend>盘点库区 <span aria-hidden="true">*</span></legend>
+            {% if locations %}
+            <div class="stocktake-location-options">
                 {% for loc in locations %}
-                <option value="{{ loc.id }}">{{ loc.name }}</option>
+                <label class="stocktake-location-option">
+                    <input type="radio" name="location_id" value="{{ loc.id }}" required>
+                    <span>{{ loc.name }}</span>
+                </label>
                 {% endfor %}
-            </select>
-        </div>
+            </div>
+            {% else %}
+            <p class="sku-filter-note">暂无启用的库区。</p>
+            {% endif %}
+        </fieldset>
         
         <div class="form-group">
             <label for="locations_text">盘点位置说明（可选）</label>
@@ -55,73 +70,10 @@
             </div>
         </div>
         
-        <div class="form-group">
-            <label>选择产品 *</label>
-            <p style="color: #666; font-size: 0.9rem; margin-top: 0.5rem;">
-                按产品代码前缀批量选择，或展开后单独选择
-            </p>
-            <div style="max-height: 300px; overflow-y: auto; border: 1px solid #ddd; padding: 1rem; margin-top: 0.5rem;">
-                {% if items_by_prefix %}
-                    {% for prefix, items in items_by_prefix.items() %}
-                    <div style="margin-bottom: 1rem; border-bottom: 1px solid #eee; padding-bottom: 0.5rem;">
-                        <label style="display: block; font-weight: 600; margin-bottom: 0.5rem; cursor: pointer;">
-                            <input type="checkbox" 
-                                   class="prefix-checkbox" 
-                                   data-prefix="{{ prefix }}"
-                                   onchange="togglePrefix('{{ prefix }}', this.checked)"
-                                   style="margin-right: 0.5rem;">
-                            <span style="color: #3498db;">{{ prefix }}</span>
-                            <span style="color: #666; font-size: 0.9rem;">({{ items|length }} 个产品)</span>
-                        </label>
-                        <div class="prefix-items" data-prefix="{{ prefix }}" style="margin-left: 2rem; display: none;">
-                            {% for item in items %}
-                            <label style="display: block; margin-bottom: 0.5rem; font-weight: normal;">
-                                <input type="checkbox" 
-                                       name="selected_items" 
-                                       value="{{ item.id }}"
-                                       class="item-checkbox-{{ prefix }}">
-                                {{ item.item_code }} - {{ item.name }} {% if item.spec %}({{ item.spec }}){% endif %}
-                            </label>
-                            {% endfor %}
-                        </div>
-                    </div>
-                    {% endfor %}
-                {% else %}
-                <p style="color: #666;">暂无可用产品，请先<a href="{{ url_for('admin.import_initial_stocktake') }}">导入产品</a></p>
-                {% endif %}
-            </div>
-        </div>
-        
-        <script>
-        function togglePrefix(prefix, checked) {
-            const itemsDiv = document.querySelector(`.prefix-items[data-prefix="${prefix}"]`);
-            const checkboxes = itemsDiv.querySelectorAll(`.item-checkbox-${prefix}`);
-            
-            if (checked) {
-                itemsDiv.style.display = 'block';
-                checkboxes.forEach(cb => cb.checked = true);
-            } else {
-                checkboxes.forEach(cb => cb.checked = false);
-            }
-        }
-        
-        // 点击前缀标签时展开/折叠
-        document.querySelectorAll('.prefix-checkbox').forEach(checkbox => {
-            checkbox.closest('label').addEventListener('click', function(e) {
-                if (e.target === checkbox) return;
-                const prefix = checkbox.dataset.prefix;
-                const itemsDiv = document.querySelector(`.prefix-items[data-prefix="${prefix}"]`);
-                if (itemsDiv.style.display === 'none' || !itemsDiv.style.display) {
-                    itemsDiv.style.display = 'block';
-                } else {
-                    itemsDiv.style.display = 'none';
-                }
-            });
-        });
-        </script>
-        
+        {{ product_picker(items_by_prefix, sku_tags, import_url=url_for('admin.import_initial_stocktake') if current_user.is_admin() else none) }}
+
         <div style="margin-top: 2rem;">
-            <button type="submit" class="btn btn-success">创建盘点计划</button>
+            <button type="submit" class="btn btn-success"{% if not locations %} disabled{% endif %}>创建盘点计划</button>
             <a href="{{ url_for('admin.stocktakes_list') }}" class="btn" style="margin-left: 1rem;">取消</a>
         </div>
     </form>
